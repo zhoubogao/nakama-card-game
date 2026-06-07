@@ -6,11 +6,11 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow-x:hidden;min-height:100vh}
-#app{max-width:960px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+#app{max-width:960px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;box-shadow:0 0 20px rgba(0,0,0,0.8);background: linear-gradient(180deg, #0d3d22 0%, #0a2a1a 100%)}
 
 /* Header */
-#header{background:#0d3d22;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10;flex-wrap:wrap}
-#header h1{font-size:20px;color:#ffd700;margin:0}
+#header{background: linear-gradient(135deg, #0d3d22 0%,#1b3a2a 100%);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10;flex-wrap:wrap;border-bottom:2px solid #ffd740;box-shadow:0 4px 8px rgba(0,0,0,0.5)}
+#header h1{font-size:20px;color:#ffd700;margin:0;text-shadow:0 0 8px #ffd700}
 #status{font-size:12px;color:#81c784}
 #gold{font-size:14px;color:#ffab40;display:flex;align-items:center;gap:4px}
 #gold::before{content:'💰';font-size:18px}
@@ -21,28 +21,30 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 
 /* Lobby */
 #lobby{flex:1;display:flex;flex-direction:column;align-items:center;padding:24px 12px}
-#lobby h2{font-size:20px;color:#ffd740;margin-bottom:12px}
+#lobby h2{font-size:20px;color:#ffd740;margin-bottom:12px;text-shadow:0 0 6px #ffd740}
 .games{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-bottom:24px}
-.game-card{background:#1b5e20;border:2px solid #4caf50;border-radius:12px;padding:20px 14px;width:140px;text-align:center;cursor:pointer;transition:.2s;touch-action:manipulation}
-.game-card:hover{background:#2e7d32;border-color:#81c784;transform:translateY(-4px)}
+.game-card{background: linear-gradient(145deg, #1b5e20, #0d3d22);border:2px solid #4caf50;border-radius:16px;padding:20px 14px;width:140px;text-align:center;cursor:pointer;transition:.2s;touch-action:manipulation;box-shadow:0 4px 10px rgba(0,0,0,0.4)}
+.game-card:hover{background:#2e7d32;border-color:#81c784;transform:translateY(-4px);box-shadow:0 8px 20px rgba(0,0,0,0.6)}
+.game-card:active{transform:scale(0.95)}
 .game-card .icon{font-size:36px}
-.game-card .name{font-size:16px;font-weight:bold;margin:6px 0}
+.game-card .name{font-size:16px;font-weight:bold;margin:6px 0;color:#ffd740}
 .game-card .info{font-size:11px;color:#a5d6a7}
 .mode-switch{margin:12px 0 20px;display:flex;gap:8px}
-.mode-switch button{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:bold;touch-action:manipulation}
-.mode-switch .active{background:#ffd740;color:#000}
+.mode-switch button{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:bold;touch-action:manipulation;transition:.2s}
+.mode-switch .active{background:#ffd740;color:#000;box-shadow:0 0 8px #ffd740}
 .mode-switch button:not(.active){background:#333;color:#fff}
-.leaderboard{width:100%;max-width:500px;background:#0d3d22;border-radius:12px;padding:16px;margin-top:8px}
-.leaderboard h3{color:#ffd740;font-size:16px;margin-bottom:10px}
+.leaderboard{width:100%;max-width:500px;background: rgba(13,61,34,0.9);border-radius:16px;padding:16px;margin-top:8px;border:1px solid #4caf50}
+.leaderboard h3{color:#ffd740;font-size:16px;margin-bottom:10px;text-align:center}
 .leaderboard table{width:100%;border-collapse:collapse;font-size:13px}
 .leaderboard td,.leaderboard th{padding:6px 4px;text-align:center;border-bottom:1px solid #2e7d32}
 .leaderboard th{color:#a5d6a7}
 .leaderboard .game-type{text-align:left;padding-left:8px}
 
 /* Table area */
-#table{flex:1;display:none;position:relative;background:radial-gradient(ellipse at center,#0d5e2e,#0a2a1a);min-height:500px;overflow:hidden}
-#table-top{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#0d3d22;z-index:2}
-#table-top button{background:#c62828;color:#fff;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:13px;touch-action:manipulation}
+#table{flex:1;display:none;position:relative;background: repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0px, rgba(0,0,0,0.1) 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 4px), radial-gradient(ellipse at center, #1b5e20, #0a2a1a); min-height:500px;overflow:hidden;border-radius:16px 16px 0 0}
+#table-top{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:linear-gradient(180deg,#0d3d22,#0a2a1a);z-index:2;border-bottom:1px solid #4caf50}
+#table-top button{background:linear-gradient(135deg,#c62828,#b71c1c);color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:13px;touch-action:manipulation;box-shadow:0 2px 5px rgba(0,0,0,0.4);transition:.2s}
+#table-top button:hover{background:#e53935}
 #match-info{font-size:14px;color:#ffcc80}
 #table-gold{font-size:14px;color:#ffab40;margin-left:8px}
 .game-table{display:none;position:relative;flex-direction:column;height:100%}
@@ -62,27 +64,30 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 #last-play-info{font-size:14px;color:#ffcc80;margin-top:8px}
 #phase-msg{font-size:16px;color:#fff;margin-top:6px}
 #my-hand{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);display:flex;gap:1px;flex-wrap:nowrap;touch-action:manipulation}
-.hand-card{width:46px;height:68px;background:#fff;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition:.15s;border:2px solid #ddd;flex-shrink:0;touch-action:manipulation}
+.hand-card{width:46px;height:68px;background:linear-gradient(145deg,#ffffff,#f0f0f0);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition:.15s;border:2px solid #ddd;flex-shrink:0;touch-action:manipulation;box-shadow:0 4px 8px rgba(0,0,0,0.4)}
 .hand-card:hover{transform:translateY(-6px)}
-.hand-card.sel{transform:translateY(-20px);border-color:#ffd740;box-shadow:0 4px 12px rgba(255,215,0,.5)}
+.hand-card.sel{transform:translateY(-20px);border-color:#ffd740;box-shadow:0 6px 16px rgba(255,215,0,0.8)}
 .hand-card.red{color:#d32f2f}.hand-card.black{color:#212121}.hand-card.joker{background:#fff9c4}
 #actions{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:5}
-.act-btn{padding:10px 22px;border:none;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;transition:.2s;touch-action:manipulation}
-#play-btn{background:#4caf50;color:#fff}#play-btn:hover{background:#66bb6a}
-#pass-btn{background:#ef5350;color:#fff}#pass-btn:hover{background:#f44336}
-.bid-btn{background:#ff9800;color:#fff;padding:8px 14px;border:none;border-radius:6px;cursor:pointer;margin:0 4px;font-size:14px;touch-action:manipulation}
-.act-btn:hover, .bid-btn:hover, #zjh-controls button:hover, #texas-controls button:hover{transform:scale(1.08)}
+.act-btn{padding:12px 24px;border:none;border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer;transition:.2s;touch-action:manipulation;box-shadow:0 4px 8px rgba(0,0,0,0.3);background:linear-gradient(135deg,#66bb6a,#43a047)}
+.act-btn:hover{transform:scale(1.05); background:linear-gradient(135deg,#81c784,#66bb6a)}
+.bid-btn{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;margin:0 4px;font-size:14px;touch-action:manipulation;background:linear-gradient(135deg,#ff9800,#f57c00);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
+.bid-btn:hover{background:linear-gradient(135deg,#ffb74d,#ff9800)}
+
+/* Doudizhu history */
+#ddz-history{position:absolute;top:80px;right:10px;width:180px;max-height:160px;overflow-y:auto;background:rgba(0,0,0,0.7);border-radius:8px;padding:6px;font-size:11px;color:#cfd8dc;z-index:3;border:1px solid #4caf50}
+#ddz-history .entry{margin-bottom:4px;border-bottom:1px solid #2e7d32;padding-bottom:2px}
 
 /* Texas */
 #texas-table{flex-direction:column;align-items:center;justify-content:space-between;padding:20px}
 .texas-community{display:flex;gap:8px;margin:12px 0}
-.texas-community .card-slot{width:50px;height:70px;border-radius:6px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;transition:.3s}
-.texas-community .card-slot.revealed{background:#fff;color:#212121;font-weight:bold}
+.texas-community .card-slot{width:50px;height:70px;border-radius:8px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;transition:.3s;box-shadow:0 4px 6px rgba(0,0,0,0.5)}
+.texas-community .card-slot.revealed{background:linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;font-weight:bold}
 .texas-community .card-slot.pending-reveal{background:#aaa;color:#fff}
 .pending-reveal.flipping{animation: cardFlipIn 0.5s ease-out forwards}
 @keyframes cardFlipIn {
   0%{transform:perspective(400px) rotateY(90deg) scale(0.8); opacity:0}
-  100%{transform:perspective(400px) rotateY(0deg) scale(1); opacity:1; background:#fff; color:#212121; font-weight:bold}
+  100%{transform:perspective(400px) rotateY(0deg) scale(1); opacity:1; background:linear-gradient(145deg,#ffffff,#f0f0f0); color:#212121; font-weight:bold}
 }
 .pot-area{font-size:16px;margin:8px 0;color:#ffd740}
 .texas-players{display:flex;justify-content:space-around;width:100%;margin:10px 0}
@@ -90,20 +95,22 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .texas-player .name{font-size:13px;color:#c8e6c9}
 .texas-player .chips{font-size:12px;color:#81c784}
 .texas-player .hole{display:flex;gap:4px;justify-content:center;margin:4px 0}
-.texas-player .hole div{width:36px;height:48px;border-radius:4px;background:#fff;color:#212121;font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:14px}
-.texas-player .hole div.hidden{background:#aaa;color:#fff}
+.texas-player .hole div{width:36px;height:48px;border-radius:6px;background:linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 2px 5px rgba(0,0,0,0.4)}
+.texas-player .hole div.hidden{background:#666;color:#fff}
 .texas-player .status{font-size:11px;color:#ffcc80}
 .texas-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+.texas-controls button{padding:10px 18px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;background:linear-gradient(135deg,#4caf50,#388e3c);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
+.texas-controls button:hover{background:linear-gradient(135deg,#66bb6a,#43a047);transform:scale(1.05)}
 .texas-info{color:#c8e6c9;font-size:13px;text-align:center;min-height:20px}
 
 /* Zhaijinhua */
 #zjh-table{flex-direction:column;align-items:center;justify-content:space-between;padding:20px}
 .zjh-players{display:flex;justify-content:space-around;width:100%;margin:15px 0;flex-wrap:wrap}
-.zjh-player{text-align:center;min-width:80px;margin:4px}
+.zjh-player{text-align:center;min-width:80px;margin:4px;background:rgba(0,0,0,0.4);border-radius:12px;padding:8px}
 .zjh-player .name{font-size:13px;color:#c8e6c9}
 .zjh-player .cards{display:flex;gap:4px;justify-content:center;margin:4px 0}
-.zjh-player .cards div{width:40px;height:52px;border-radius:4px;background:#fff;color:#212121;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px}
-.zjh-player .cards div.hidden{background:#aaa;color:#fff}
+.zjh-player .cards div{width:40px;height:52px;border-radius:6px;background:linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;box-shadow:0 2px 5px rgba(0,0,0,0.4)}
+.zjh-player .cards div.hidden{background:#666;color:#fff}
 .zjh-player.flashed .cards div{animation: flashCard 0.6s ease-in-out}
 @keyframes flashCard {
   0%{transform:scale(1); box-shadow:0 0 0px gold}
@@ -111,17 +118,19 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
   100%{transform:scale(1); box-shadow:0 0 0px gold}
 }
 .zjh-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
-.zjh-controls button{padding:8px 14px;border:none;border-radius:6px;cursor:pointer;font-weight:bold;touch-action:manipulation}
+.zjh-controls button{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;background:linear-gradient(135deg,#ff9800,#f57c00);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
+.zjh-controls button:hover{background:linear-gradient(135deg,#ffb74d,#ff9800);transform:scale(1.05)}
 .zjh-info{color:#c8e6c9;font-size:13px;text-align:center}
 .zjh-player.zjh-special{border:2px solid #ffd740;border-radius:8px;padding:4px;background:#2e7d32}
 .zjh-player .hand-type{font-size:11px;color:#ffd740;margin-top:2px}
 
 /* Result */
 #result-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);z-index:100;justify-content:center;align-items:center;flex-direction:column}
-#result-box{background:#1a237e;padding:30px;border-radius:16px;text-align:center;max-width:300px}
+#result-box{background:linear-gradient(135deg,#1a237e,#000051);padding:30px;border-radius:20px;text-align:center;max-width:320px;box-shadow:0 10px 30px rgba(0,0,0,0.8);border:2px solid #ffd740}
 #result-box h2{font-size:30px;margin-bottom:10px}
 #result-box p{font-size:14px;color:#bdbdbd;margin-bottom:16px}
-#result-box button{padding:10px 28px;font-size:16px;background:#ffd740;border:none;border-radius:8px;cursor:pointer;touch-action:manipulation}
+#result-box button{padding:12px 30px;font-size:16px;background:linear-gradient(135deg,#ffd740,#ffab00);border:none;border-radius:10px;cursor:pointer;touch-action:manipulation;color:#000;font-weight:bold;box-shadow:0 4px 10px rgba(0,0,0,0.5);transition:.2s}
+#result-box button:hover{transform:scale(1.05)}
 
 /* Spring special effect */
 #result-box.spring-text h2{color:#ffeb3b; text-shadow:0 0 8px #ffeb3b}
@@ -132,7 +141,7 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .confetti-piece{position:absolute;width:10px;height:10px;animation:confetti-fall linear forwards;border-radius:2px}
 @keyframes confetti-fall{0%{transform:translateY(0) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
 
-/* Screen shake effect for sound simulate */
+/* Screen shake */
 body.shake{animation: shake 0.4s ease-in-out}
 @keyframes shake {
   0%{transform:translate(0)}
@@ -143,13 +152,23 @@ body.shake{animation: shake 0.4s ease-in-out}
   100%{transform:translate(0)}
 }
 
-/* Streak bar (not used as bottom fixed, moved to header) */
-
-@media(max-width:600px){
+@media(max-width:768px){
+  #header h1{font-size:18px}
+  #gold{font-size:13px}
+  #streak-indicator{font-size:13px}
+  .game-card{width:120px;padding:14px 8px}
+  .game-card .name{font-size:14px}
   .hand-card{width:38px;height:56px;font-size:12px}
-  .game-card{width:110px;padding:12px 8px}
-  .act-btn, .bid-btn, .zjh-controls button, .texas-controls button{min-width:48px;min-height:48px;font-size:14px}
+  .act-btn, .bid-btn, .zjh-controls button, .texas-controls button{padding:10px 16px;font-size:14px; min-width:48px; min-height:48px}
   #actions{gap:6px; bottom:20px}
+  .zjh-player{min-width:70px}
+  .texas-player{min-width:70px}
+  #ddz-history{width:150px; font-size:10px; right:4px}
+}
+@media(max-width:600px){
+  .hand-card{width:36px;height:50px;font-size:11px}
+  .game-card{width:100px;padding:10px 6px}
+  #actions{gap:4px}
   #header h1{font-size:16px}
   #gold{font-size:12px}
   #streak-indicator{font-size:12px}
@@ -188,6 +207,7 @@ body.shake{animation: shake 0.4s ease-in-out}
       <div id="center"><div id="bottom-cards"></div><div id="last-play-info"></div><div id="phase-msg"></div></div>
       <div id="my-hand"></div>
       <div id="actions"></div>
+      <div id="ddz-history"></div>
     </div>
     <div id="texas-table" class="game-table">
       <div class="texas-community" id="texas-community"></div>
@@ -241,7 +261,7 @@ function updateGold(amount){
   const tg = document.getElementById('table-gold');
   if(tg) tg.textContent = '💰'+gold;
 }
-updateGold(0); // init table-gold
+updateGold(0);
 function setMode(m){
   mode=m;
   document.getElementById('mode-solo').className=(m==='solo'?'active':'');
@@ -278,7 +298,6 @@ function renderLeaderboard(){
 }
 renderLeaderboard();
 
-// streak update
 function updateStreak(win){
   if(win){ streak++; } else { streak=0; }
   localStorage.setItem('streak',streak);
@@ -315,6 +334,18 @@ function aiBeat(hand,last){const h=hist(hand);if(last.t===HT.SINGLE||last.t===HT
 
 let engine, myHand=[], selected=[];
 const myId='me', aiIds=['ai1','ai2'];
+let ddzHistory = [];
+function addDdzHistory(pid,action,cards){
+  const name = pid===myId?'你':(pid===aiIds[0]?'AI2':'AI3');
+  ddzHistory.push({name,action,cards:cards||[]});
+  if(ddzHistory.length>12) ddzHistory.shift();
+  renderDdzHistory();
+}
+function renderDdzHistory(){
+  const el = document.getElementById('ddz-history');
+  if(!el)return;
+  el.innerHTML = ddzHistory.slice().reverse().map(e=>`<div class="entry">${e.name} ${e.action} ${e.cards.join(' ')}</div>`).join('');
+}
 function initEngine(){return{players:[myId,...aiIds],hands:{},deck:[],bottom:[],landlord:'',turn:'',lastPlay:null,lastPlayer:'',passCount:0,phase:PH.WAITING,baseScore:1,scores:{},bids:{},currentBid:0,bidWinner:'',seenBids:0,playerPlayed:{},multiplier:1,doublingDone:false,doublingIndex:0,};
 }
 function dealCards(e){
@@ -322,6 +353,8 @@ function dealCards(e){
   for(let i=0;i<17;i++){e.hands[e.players[0]].push(e.deck[i]);e.hands[e.players[1]].push(e.deck[17+i]);e.hands[e.players[2]].push(e.deck[34+i]);}
   e.bottom=e.deck.slice(51);for(const p of e.players)e.hands[p].sort((a,b)=>a.r-b.r);
   e.turn=e.players[Math.floor(Math.random()*3)];e.phase=PH.BIDDING;e.currentBid=0;e.seenBids=0;e.bids={};e.lastPlay=null;e.lastPlayer='';e.passCount=0;e.playerPlayed={};e.multiplier=1;e.doublingDone=false;e.doublingIndex=0;
+  ddzHistory = [];
+  renderDdzHistory();
 }
 function startDoubling(e){
   e.phase=PH.DOUBLING; e.doublingIndex=0; e.turn=e.players[0];
@@ -401,16 +434,16 @@ function updateDoudizhuUI(){
   document.getElementById('actions').innerHTML=
     (isBid?[0,1,2,3].map(s=>`<button class="bid-btn" onclick="doBid(${s})">${s===0?'不叫':s+'分'}</button>`).join(''):'')+
     (isDoubling?`<button class="bid-btn" onclick="doDouble(true)">加倍</button><button class="bid-btn" onclick="doDouble(false)">不加倍</button>`:'')+
-    (isPlay?`<button class="act-btn" id="play-btn" onclick="doDoudizhuPlay()">出牌</button>`:'')+
-    (canPass?`<button class="act-btn" id="pass-btn" onclick="doDoudizhuPass()">不出</button>`:'');
+    (isPlay?`<button class="act-btn" onclick="doDoudizhuPlay()">出牌</button>`:'')+
+    (canPass?`<button class="act-btn" onclick="doDoudizhuPass()">不出</button>`:'');
 }
 function renderDoudizhuHand(){
   const c=document.getElementById('my-hand');
   c.innerHTML=myHand.map((s,i)=>{const isRed=s[0]==='H'||s[0]==='D';const isJoker=s==='SJ'||s==='BJ';const display=isJoker?(s==='SJ'?'🃏':'👑'):(s.slice(1)+(s[0]==='S'?'♠':s[0]==='H'?'♥':s[0]==='D'?'♦':'♣'));return`<div class="hand-card${isRed?' red':' black'}${isJoker?' joker':''}${selected.includes(i)?' sel':''}" onclick="toggleCard(${i})">${display}</div>`;}).join('');
 }
 function toggleCard(i){const idx=selected.indexOf(i);if(idx>=0)selected.splice(idx,1);else selected.push(i);renderDoudizhuHand();}
-function doDoudizhuPlay(){if(!selected.length)return;const cards=selected.sort((a,b)=>a-b).map(i=>myHand[i]);const r=handleAction(engine,{type:'play',pid:myId,cards});if(!r.valid){alert(r.msg);return;}selected=[];myHand=engine.hands[myId].map(cardStr);updateDoudizhuUI();if(r.gameOver)showDoudizhuResult();else runAI();}
-function doDoudizhuPass(){const r=handleAction(engine,{type:'pass',pid:myId});if(!r.valid){alert(r.msg);return;}updateDoudizhuUI();runAI();}
+function doDoudizhuPlay(){if(!selected.length)return;const cards=selected.sort((a,b)=>a-b).map(i=>myHand[i]);const r=handleAction(engine,{type:'play',pid:myId,cards});if(!r.valid){alert(r.msg);return;}selected=[];myHand=engine.hands[myId].map(cardStr);addDdzHistory(myId,'出牌',cards);updateDoudizhuUI();if(r.gameOver)showDoudizhuResult();else runAI();}
+function doDoudizhuPass(){const r=handleAction(engine,{type:'pass',pid:myId});if(!r.valid){alert(r.msg);return;}addDdzHistory(myId,'不出',[]);updateDoudizhuUI();runAI();}
 function doBid(s){handleAction(engine,{type:'bid',pid:myId,score:s});updateDoudizhuUI();runAI();}
 function doDouble(d){handleAction(engine,{type:'double',pid:myId,double:d});updateDoudizhuUI();runAI();}
 function runAI(){
@@ -439,8 +472,15 @@ function runAI(){
         action=cards.length?{type:'play',pid,cards:cards.map(cardStr)}:{type:'pass',pid};
       }
       const r=handleAction(engine,action);
-      if(pid===aiIds[0])document.getElementById('p1').textContent=action.type==='play'?'出了 '+action.cards.join(' '):'不出';
-      if(pid===aiIds[1])document.getElementById('p2').textContent=action.type==='play'?'出了 '+action.cards.join(' '):'不出';
+      if(action.type==='play'){
+        document.getElementById('p1').textContent=pid===aiIds[0]?'出了 '+action.cards.join(' '):'';
+        document.getElementById('p2').textContent=pid===aiIds[1]?'出了 '+action.cards.join(' '):'';
+        addDdzHistory(pid,'出牌',action.cards);
+      }else{
+        document.getElementById('p1').textContent=pid===aiIds[0]?'不出':'';
+        document.getElementById('p2').textContent=pid===aiIds[1]?'不出':'';
+        addDdzHistory(pid,'不出',[]);
+      }
       myHand=engine.hands[myId]?engine.hands[myId].map(cardStr):[];
       updateDoudizhuUI();
       if(r.gameOver){showDoudizhuResult();return;}
@@ -450,7 +490,13 @@ function runAI(){
 }
 function onBiddingDone(){
   const el = document.getElementById('bottom-cards');
-  if(el){ el.classList.add('flipping'); setTimeout(()=>el.classList.remove('flipping'),800); }
+  if(el){ 
+    el.classList.add('flipping'); 
+    el.addEventListener('animationend', function handler(){
+      el.classList.remove('flipping');
+      el.removeEventListener('animationend',handler);
+    },{once:true});
+  }
 }
 function showDoudizhuResult(){
   const win = engine && engine.winner === myId;
@@ -469,6 +515,20 @@ function showDoudizhuResult(){
   if(antiSpring){ detail += '  ⚡反春天！'; box.classList.add('anti-spring-text'); }
   if(win && detail.indexOf('春天')>=0) triggerShake();
   showResult('doudizhu', win, detail);
+}
+function startDoudizhuGame(){
+  currentGame='doudizhu';
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('table').style.display='block';
+  document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
+  document.getElementById('ddz-table').classList.add('active');
+  document.getElementById('match-info').textContent='斗地主 - 单人 vs AI';
+  engine=initEngine();
+  dealCards(engine);
+  myHand=engine.hands[myId].map(cardStr);
+  selected=[];
+  updateDoudizhuUI();
+  if(engine.turn!==myId) runAI();
 }
 
 // ═══ TEXAS HOLD'EM ═══
@@ -788,7 +848,7 @@ function renderZJHUI(){
       handType = zjhHandType(p.cards);
     }
     let specialClass = (handType && handType.level>=4) ? ' zjh-special' : '';
-    html += `<div class="zjh-player" id="zjh-p-${i}"><div class="name">${p.name} ${p.folded?'(弃牌)':''}</div><div class="cards">`;
+    html += `<div class="zjh-player${specialClass}" id="zjh-p-${i}"><div class="name">${p.name} ${p.folded?'(弃牌)':''}</div><div class="cards">`;
     if(p.folded || (!p.looked && i!==0)){
       for(let j=0;j<3;j++) html += '<div class="hidden">?</div>';
     }else{
@@ -909,6 +969,9 @@ function backToLobby(){
   document.getElementById('table').style.display = 'none';
   engine = null; myHand=[]; selected=[];
   texas = null; zjh = null;
+  ddzHistory = [];
+  const histEl = document.getElementById('ddz-history');
+  if(histEl) histEl.innerHTML = '';
 }
 </script>
 </body>
