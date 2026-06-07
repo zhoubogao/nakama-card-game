@@ -83,6 +83,11 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 	if e.phase != game.PhasePlaying {
 		return &game.ActionResult{Valid: false, Message: "not in playing phase"}, nil
 	}
+	// 只有当前回合玩家可以行动
+	if action.PlayerID != e.currentTurn() {
+		return &game.ActionResult{Valid: false, Message: "not your turn"}, nil
+	}
+
 	if action.Type == game.ActionPlayCards {
 		var cards game.Cards
 		if err := json.Unmarshal(action.Data, &cards); err != nil {
