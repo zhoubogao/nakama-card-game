@@ -1,0 +1,14 @@
+{
+  "name": "card-game-cocos",
+  "version": "1.0.0",
+  "description": "棋牌大厅 — Cocos Creator 4.0 + Nakama",
+  "creator": {
+    "version": "4.0.0"
+  },
+  "dependencies": {
+    "@heroiclabs/nakama-js": "^2.8.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  }
+}

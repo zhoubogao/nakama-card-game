@@ -10,3 +10,73 @@
 
 # 2026-06-07 16:11:45.731487
 +仔细阅读 server/game/texas/engine.go 里的德州扑克引擎代码，在 server/game/texas/engine_test.go 创建完整的单元测试。必须覆盖：1.Deck构建(52张) 2.New/Init初始化 3.DealCards发牌+盲注 4.下注Call 5.加注Raise 6.All-in 7.弃牌Fold 8.PreFlop→Flop→Turn→River→Showdown轮次推进 9.evalHand牌力评估 10.AIDecide 11.完整AI自动对局。写完后跑 go test ./game/texas/... -v 确认全部通过。
+
+# 2026-06-07 16:40:28.819193
++阅读 server/game/zhaijinhua/engine.go 扎金花引擎代码，创建 server/game/zhaijinhua/engine_test.go。测试必须覆盖: 1.Deck构建(52张无Joker) 2.Init初始化(2-6人) 3.DealCards(每人3张+底注扣除) 4.看牌see_cards 5.下注bet/加注raise 6.弃牌fold 7.比牌compare(豹子>同花顺>同花>顺子>对子>散牌) 8.evalHand牌型评估 9.AI决策 10.完整AI自动对局
+
+# 2026-06-07 16:40:28.819439
++阅读 server/game/zhaijinhua/engine.go 扎金花引擎代码，创建 server/game/zhaijinhua/engine_test.go。测试必须覆盖: 1.Deck构建(52张无Joker) 2.Init初始化(2-6人) 3.DealCards(每人3张+底注扣除) 4.看牌see_cards 5.下注bet/加注raise 6.弃牌fold 7.比牌compare(豹子>同花顺>同花>顺子>对子>散牌) 8.evalHand牌型评估 9.AI决策 10.完整AI自动对局
+
+# 2026-06-07 17:04:52.772036
++创建 client/src/game/doudizhu_engine.js: 纯JS斗地主引擎，能在浏览器独立运行。必须包含: 1.54张牌Deck构建+洗牌 2.发牌(3人各17张+3张底牌) 3.全牌型判断(单/对/三/三带一/三带二/顺子>=5/连对>=3/飞机/炸弹/火箭) 4.牌型比较canBeat 5.叫地主AI+出牌AI(findBestPlay) 6.完整状态机: waiting→dealing→bidding→playing→result 7.每个方法返回JSON可序列化状态。参照 server/game/doudizhu/engine.go 和 server/game/common.go 的逻辑翻译为JS 8.所有牌用字符串如'S3','HA','BJ','SJ'
+
+# 2026-06-07 17:04:52.772349
++创建 client/src/game/doudizhu_engine.js: 纯JS斗地主引擎，能在浏览器独立运行。必须包含: 1.54张牌Deck构建+洗牌 2.发牌(3人各17张+3张底牌) 3.全牌型判断(单/对/三/三带一/三带二/顺子>=5/连对>=3/飞机/炸弹/火箭) 4.牌型比较canBeat 5.叫地主AI+出牌AI(findBestPlay) 6.完整状态机: waiting→dealing→bidding→playing→result 7.每个方法返回JSON可序列化状态。参照 server/game/doudizhu/engine.go 和 server/game/common.go 的逻辑翻译为JS 8.所有牌用字符串如'S3','HA','BJ','SJ'
+
+# 2026-06-07 17:36:10.473392
++更新 Nakama 客户端使其能连接本地 Nakama 服务器(127.0.0.1:7350)。关键要求：1.nakama.js 使用 @heroiclabs/nakama-js SDK 做设备登录+Socket连接+实时match 2.支持创建/加入match 3.支持发送opCode消息(bid=2, play=3, pass=4) 4.支持接收match state广播 5.config.js 配置 serverKey='defaultkey', host='127.0.0.1', port='7350', useSSL=false 6.导出供其他模块使用的 nakama 单例和 OP 常量
+
+# 2026-06-07 17:36:10.473774
++更新 Nakama 客户端使其能连接本地 Nakama 服务器(127.0.0.1:7350)。关键要求：1.nakama.js 使用 @heroiclabs/nakama-js SDK 做设备登录+Socket连接+实时match 2.支持创建/加入match 3.支持发送opCode消息(bid=2, play=3, pass=4) 4.支持接收match state广播 5.config.js 配置 serverKey='defaultkey', host='127.0.0.1', port='7350', useSSL=false 6.导出供其他模块使用的 nakama 单例和 OP 常量
+
+# 2026-06-07 17:44:45.909750
++创建 client/src/game/doudizhu_engine.js，将 server/game/doudizhu/engine.go 和 server/game/common.go 的完整斗地主逻辑翻译为纯 JavaScript (ES module)。必须包含: 1.牌组构建+洗牌 2.发牌(3人各17+3底牌) 3.全部牌型判断(single/pair/triple/triple+1/triple+2/straight>=5/consecutivePairs>=3/airplane/bomb/rocket) 4.canBeat比较 5.叫地主+出牌AI 6.完整状态机 7.导出 DouDiZhuEngine 类，提供 init(players)/deal()/handleAction(action)/getState()/getSelfState(playerId)/aiDecide(playerId) 方法
+
+# 2026-06-07 17:44:45.909899
++创建 client/src/game/doudizhu_engine.js，将 server/game/doudizhu/engine.go 和 server/game/common.go 的完整斗地主逻辑翻译为纯 JavaScript (ES module)。必须包含: 1.牌组构建+洗牌 2.发牌(3人各17+3底牌) 3.全部牌型判断(single/pair/triple/triple+1/triple+2/straight>=5/consecutivePairs>=3/airplane/bomb/rocket) 4.canBeat比较 5.叫地主+出牌AI 6.完整状态机 7.导出 DouDiZhuEngine 类，提供 init(players)/deal()/handleAction(action)/getState()/getSelfState(playerId)/aiDecide(playerId) 方法
+
+# 2026-06-07 18:16:32.018887
++创建 client-cocos/assets/scripts/net/NakamaClient.ts。这是 Cocos Creator 4.0 TypeScript 项目，使用 @heroiclabs/nakama-js SDK。
++
++要求:
++1. 封装 Nakama Client: new Client(serverKey, host, port, useSSL)
++2. authenticateDevice(deviceId, create, username) 设备认证
++3. createSocket(useSSL, verbose) + socket.connect(session, appearOnline)
++4. socket.onmatchdata 回调接收 match 数据
++5. socket.onmatchpresence 回调处理玩家加入/离开
++6. socket.createMatch(name) 创建 authoritative match
++7. socket.joinMatch(matchId, token, metadata) 加入 match
++8. socket.sendMatchState(matchId, opCode, data, presences, reliable) 发送消息
++9. client.rpc(session, rpcId, payload) RPC 调用
++10. socket.matchmakerAdd(query, min, max, strProps, numProps) 匹配
++11. 导出单例 + OpCode 常量(READY=1,BID=2,PLAY=3,PASS=4,BET=5,FOLD=6,COMPARE=7,AUTO=8,CHAT=9,RESULT=10)
++12. 支持 TypeScript 类型标注
+
+# 2026-06-07 18:16:32.019174
++创建 client-cocos/assets/scripts/net/NakamaClient.ts。这是 Cocos Creator 4.0 TypeScript 项目，使用 @heroiclabs/nakama-js SDK。
++
++要求:
++1. 封装 Nakama Client: new Client(serverKey, host, port, useSSL)
++2. authenticateDevice(deviceId, create, username) 设备认证
++3. createSocket(useSSL, verbose) + socket.connect(session, appearOnline)
++4. socket.onmatchdata 回调接收 match 数据
++5. socket.onmatchpresence 回调处理玩家加入/离开
++6. socket.createMatch(name) 创建 authoritative match
++7. socket.joinMatch(matchId, token, metadata) 加入 match
++8. socket.sendMatchState(matchId, opCode, data, presences, reliable) 发送消息
++9. client.rpc(session, rpcId, payload) RPC 调用
++10. socket.matchmakerAdd(query, min, max, strProps, numProps) 匹配
++11. 导出单例 + OpCode 常量(READY=1,BID=2,PLAY=3,PASS=4,BET=5,FOLD=6,COMPARE=7,AUTO=8,CHAT=9,RESULT=10)
++12. 支持 TypeScript 类型标注
+
+# 2026-06-07 18:21:14.305921
++@heroiclabs/nakama-js SDK 的完整 TypeScript 封装类。new Client(key,host,port,ssl)。authenticateDevice。createSocket+connect。onmatchdata/onmatchpresence。sendMatchState。createMatch/joinMatch/matchmakerAdd。rpc调用。导出单例nakama+OpCode常量。全部方法用async/await+类型标注。
+
+# 2026-06-07 18:21:14.306075
++@heroiclabs/nakama-js SDK 的完整 TypeScript 封装类。new Client(key,host,port,ssl)。authenticateDevice。createSocket+connect。onmatchdata/onmatchpresence。sendMatchState。createMatch/joinMatch/matchmakerAdd。rpc调用。导出单例nakama+OpCode常量。全部方法用async/await+类型标注。
+
+# 2026-06-07 18:23:56.310168
++将 engine.go 中的斗地主引擎完整翻译为 TypeScript class DouDiZhuEngine。public方法: init(players,config), deal(), handleAction(action), getState(), getSelfState(pid), aiDecide(pid)。action使用{type,player_id,data}格式。卡牌用字符串如'S3','HA','SJ','BJ'。牌型判断、canBeat、AI逻辑全部翻译。导出 DouDiZhuEngine。
+
+# 2026-06-07 18:23:56.310518
++将 engine.go 中的斗地主引擎完整翻译为 TypeScript class DouDiZhuEngine。public方法: init(players,config), deal(), handleAction(action), getState(), getSelfState(pid), aiDecide(pid)。action使用{type,player_id,data}格式。卡牌用字符串如'S3','HA','SJ','BJ'。牌型判断、canBeat、AI逻辑全部翻译。导出 DouDiZhuEngine。

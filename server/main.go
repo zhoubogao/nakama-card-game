@@ -62,7 +62,7 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 	// 为每种游戏创建排行榜 (Nakama 会在已存在时忽略)
 	for _, gameType := range platform.GetGameTypes() {
 		leaderboardID := "score_" + gameType
-		if err := nk.LeaderboardCreate(ctx, leaderboardID, false, "desc", "incr", "", nil, false); err != nil {
+		if err := nk.LeaderboardCreate(ctx, leaderboardID, false, "desc", "incr", "", nil); err != nil {
 			logger.Warn("Leaderboard %s: %v (may already exist)", leaderboardID, err)
 		}
 	}
