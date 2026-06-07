@@ -7,6 +7,29 @@ import (
 	"nakama-card-game/server/game"
 )
 
+// TestDeckNoThrees verifies that the deck does not contain any rank‑3 cards or jokers.
+func TestDeckNoThrees(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	if err := e.Init(players, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.DealCards(); err != nil {
+		t.Fatal(err)
+	}
+	for _, pid := range players {
+		for _, c := range e.playerCards[pid] {
+			if c.Rank == game.Rank3 {
+				t.Errorf("player %s holds rank‑3 card %v", pid, c)
+			}
+			if c.Suit == game.Joker {
+				t.Errorf("player %s holds joker %v", pid, c)
+			}
+		}
+	}
+}
+
 // TestDealCards checks that 3 players get 16 cards each and the starter holds ♠4.
 func TestDealCards(t *testing.T) {
 	engine := New().(*Engine)
@@ -68,7 +91,229 @@ func TestPlaySingleCard(t *testing.T) {
 	}
 }
 
-// TestAIGame runs a full AI-only game and expects a winner.
+// TestPlayCardsRemove checks that playing cards actually removes them from the hand.
+func TestPlayCardsRemove(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	e.Init(players, cfg)
+
+	hand := game.Cards{
+		game.NewCard(game.Spade, game.Rank4),
+		game.NewCard(game.Heart, game.Rank5),
+		game.NewCard(game.Club, game.Rank6),
+	}
+	e.playerCards = map[string]game.Cards{
+		"A": hand,
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	play := game.Cards{hand[0]}
+	data, _ := json.Marshal(play)
+	act := game.Action{Type: game.ActionPlayCards, PlayerID: "A", Data: json.RawMessage(data)}
+	_, err := e.HandleAction(act)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handAfter := e.playerCards["A"]
+	if len(handAfter) != 2 {
+		t.Errorf("hand size should be 2, got %d", len(handAfter))
+	}
+	for _, c := range handAfter {
+		if c.Equals(hand[0]) {
+			t.Errorf("card %v still present after play", hand[0])
+		}
+	}
+}
+
+// TestWinCondition simulates a player emptying their hand and checks the result.
+func TestWinCondition(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	e.Init(players, cfg)
+
+	cardA := game.NewCard(game.Spade, game.Rank4)
+	e.playerCards = map[string]game.Cards{
+		"A": game.Cards{cardA},
+		"B": game.Cards{game.NewCard(game.Heart, game.Rank5)},
+		"C": game.Cards{game.NewCard(game.Club, game.Rank6)},
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	data, _ := json.Marshal(game.Cards{cardA})
+	act := game.Action{
+		Type:     game.ActionPlayCards,
+		PlayerID: "A",
+		Data:     json.RawMessage(data),
+	}
+	res, err := e.HandleAction(act)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Valid || !res.GameOver {
+		t.Fatal("expected valid play and game over")
+	}
+	if !e.IsGameOver() {
+		t.Fatal("engine must be over")
+	}
+	result := e.GetResult()
+	if result == nil {
+		t.Fatal("expected result")
+	}
+	if len(result.Winners) != 1 || result.Winners[0] != "A" {
+		t.Errorf("winner should be A, got %v", result.Winners)
+	}
+	if len(result.Losers) != 2 {
+		t.Errorf("expected 2 losers, got %d", len(result.Losers))
+	}
+	if s, ok := result.Scores["A"]; !ok || s != cfg.BaseScore {
+		t.Errorf("winner score wrong: %v", s)
+	}
+}
+
+// TestAIDecisionValid ensures AIDecide returns a playable card from the player's hand.
+func TestAIDecisionValid(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	e.Init(players, cfg)
+
+	hand := game.Cards{game.NewCard(game.Spade, game.Rank4)}
+	e.playerCards["A"] = hand
+	e.phase = game.PhasePlaying
+
+	act, err := e.AIDecide("A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if act.Type != game.ActionPlayCards {
+		t.Fatal("expected PlayCards action")
+	}
+	var cards game.Cards
+	if err := json.Unmarshal(act.Data, &cards); err != nil || len(cards) == 0 {
+		t.Fatalf("invalid data: %v", err)
+	}
+	card := cards[0]
+	found := false
+	for _, hc := range hand {
+		if hc.Equals(card) {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("AI played card %v not in hand", card)
+	}
+}
+
+// TestPassTurn checks that passing advances the turn to the next player.
+func TestPassTurn(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	e.Init(players, cfg)
+
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	act := game.Action{Type: game.ActionPass, PlayerID: "A"}
+	res, err := e.HandleAction(act)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Valid {
+		t.Fatal("pass should be valid")
+	}
+	if res.NextTurn != "B" {
+		t.Errorf("next turn expected B, got %s", res.NextTurn)
+	}
+	if e.turnIdx != 1 {
+		t.Errorf("turnIdx expected 1, got %d", e.turnIdx)
+	}
+}
+
+// TestTurnAfterPlayOrder verifies that a successful play increments turnIdx and returns the next player.
+func TestTurnAfterPlayOrder(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	e.Init(players, cfg)
+
+	e.playerCards = map[string]game.Cards{
+		"A": game.Cards{game.NewCard(game.Spade, game.Rank4)},
+		"B": game.Cards{game.NewCard(game.Heart, game.Rank5)},
+		"C": game.Cards{game.NewCard(game.Club, game.Rank6)},
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	data, _ := json.Marshal(game.Cards{game.NewCard(game.Spade, game.Rank4)})
+	act := game.Action{Type: game.ActionPlayCards, PlayerID: "A", Data: json.RawMessage(data)}
+	res, err := e.HandleAction(act)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Valid || res.GameOver {
+		t.Fatal("expected valid non‑winning play")
+	}
+	if e.turnIdx != 1 {
+		t.Errorf("turnIdx after A's play should be 1, got %d", e.turnIdx)
+	}
+	if res.NextTurn != "B" {
+		t.Errorf("next turn expected B, got %s", res.NextTurn)
+	}
+}
+
+// TestInvalidPlayerNotFound ensures actions from unknown players are rejected.
+func TestInvalidPlayerNotFound(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	e.Init(players, cfg)
+	e.phase = game.PhasePlaying
+
+	data, _ := json.Marshal(game.Cards{})
+	act := game.Action{Type: game.ActionPlayCards, PlayerID: "X", Data: json.RawMessage(data)}
+	res, err := e.HandleAction(act)
+	if err != nil {
+		t.Fatalf("HandleAction: %v", err)
+	}
+	if res.Valid {
+		t.Fatal("expected invalid for unknown player")
+	}
+}
+
+// TestInvalidCardNotInHand checks that trying to play a card not present in hand fails.
+func TestInvalidCardNotInHand(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	e.Init(players, cfg)
+
+	e.playerCards = map[string]game.Cards{
+		"A": game.Cards{game.NewCard(game.Spade, game.Rank4)},
+		"B": game.Cards{game.NewCard(game.Heart, game.Rank5)},
+		"C": game.Cards{game.NewCard(game.Club, game.Rank6)},
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	missing := game.NewCard(game.Diamond, game.Rank7)
+	data, _ := json.Marshal(game.Cards{missing})
+	act := game.Action{Type: game.ActionPlayCards, PlayerID: "A", Data: json.RawMessage(data)}
+	res, err := e.HandleAction(act)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Valid {
+		t.Fatal("expected invalid play")
+	}
+}
+
+// TestAIGame runs a full AI‑only game and expects a winner.
 func TestAIGame(t *testing.T) {
 	engine := New().(*Engine)
 	players := []string{"A", "B", "C"}

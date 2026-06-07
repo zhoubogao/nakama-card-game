@@ -215,6 +215,12 @@ func (e *Engine) GongCard() (fromPlayer, toPlayer string, card game.Card, hasGon
 	return "", "", game.Card{}, false, errors.New("gong not implemented")
 }
 
+// AntiGong returns whether the anti‑gong rule applies at the start of a round.
+// When true, the Gong stage is skipped because the receiver holds two Jokers.
+func (e *Engine) AntiGong() (bool, error) {
+	return false, errors.New("anti-gong not implemented")
+}
+
 // FengRenPei returns a card that can be used as the "FengRenPei" wildcard,
 // and a boolean indicating if such a card exists.
 func (e *Engine) FengRenPei() (card game.Card, has bool) {
