@@ -11,6 +11,7 @@ class NakamaClient {
     this.userID = null;
     this.listeners = {};
     this.connected = false;
+    this.init(); // 自动初始化客户端
   }
 
   // 初始化 Nakama Client
@@ -51,6 +52,14 @@ class NakamaClient {
       this.connected = false;
       if (CONFIG.autoReconnect) {
         setTimeout(() => this.connectSocket(), CONFIG.reconnectDelay);
+      }
+    };
+
+    // 接收实时 match 消息
+    this.socket.onmatchdata = (matchData) => {
+      const handler = this.listeners.matchData;
+      if (handler) {
+        handler(matchData);
       }
     };
 
