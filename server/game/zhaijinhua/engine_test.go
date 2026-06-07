@@ -367,6 +367,43 @@ func TestEvalHand(t *testing.T) {
 
 // ---- 9. AI决策 ----
 func TestAIDecide(t *testing.T) {
+	// 弱牌应 fold
+	weakEngine := mustInitEngine(t, 3)
+	if err := weakEngine.DealCards(); err != nil {
+		t.Fatal(err)
+	}
+	weakEngine.players[0].Hand = game.Cards{
+		game.NewCard(game.Spade, game.Rank3),
+		game.NewCard(game.Heart, game.Rank5),
+		game.NewCard(game.Diamond, game.Rank7),
+	}
+	actWeak, err := weakEngine.AIDecide(weakEngine.players[0].ID)
+	if err != nil {
+		t.Fatalf("AIDecide weak: %v", err)
+	}
+	if actWeak.Type != game.ActionFold {
+		t.Errorf("weak hand should fold, got %s", actWeak.Type)
+	}
+
+	// 强牌不应 fold
+	strongEngine := mustInitEngine(t, 3)
+	if err := strongEngine.DealCards(); err != nil {
+		t.Fatal(err)
+	}
+	strongEngine.players[0].Hand = game.Cards{
+		game.NewCard(game.Spade, game.RankA),
+		game.NewCard(game.Heart, game.RankA),
+		game.NewCard(game.Diamond, game.RankA),
+	}
+	actStrong, err := strongEngine.AIDecide(strongEngine.players[0].ID)
+	if err != nil {
+		t.Fatalf("AIDecide strong: %v", err)
+	}
+	if actStrong.Type == game.ActionFold {
+		t.Errorf("strong hand should not fold, got %s", actStrong.Type)
+	}
+
+	// 一般决策流程（保证返回有效动作）
 	n := 3 // use 3 players so a fold does not end the game immediately
 	e := mustInitEngine(t, n)
 	if err := e.DealCards(); err != nil {
