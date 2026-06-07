@@ -11,6 +11,9 @@ import (
 	"nakama-card-game/server/game/doudizhu"
 	"nakama-card-game/server/game/texas"
 	"nakama-card-game/server/game/zhaijinhua"
+	"nakama-card-game/server/game/niuniu"
+	"nakama-card-game/server/game/paodekuai"
+	"nakama-card-game/server/game/guandan"
 
 	"github.com/heroiclabs/nakama-common/runtime"
 )
@@ -21,6 +24,9 @@ var gameRegistry = map[string]func() game.Game{
 	"doudizhu":   func() game.Game { return doudizhu.New() },
 	"texas":      func() game.Game { return texas.New() },
 	"zhaijinhua": func() game.Game { return zhaijinhua.New() },
+	"niuniu":     func() game.Game { return niuniu.New() },
+	"paodekuai":  func() game.Game { return paodekuai.New() },
+	"guandan":    func() game.Game { return guandan.New() },
 }
 
 func GetGameTypes() []string {

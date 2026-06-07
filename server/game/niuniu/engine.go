@@ -1,0 +1,332 @@
+package niuniu
+
+import (
+	"encoding/json"
+	"errors"
+	"math/rand"
+	"sort"
+
+	"nakama-card-game/server/game"
+)
+
+// ─── 牛牛引擎 ───
+
+type Engine struct {
+	players     []string
+	phase       game.Phase
+	turnIdx     int
+	playerCards map[string]game.Cards // 每人5张
+	config      game.GameConfig
+	bids        map[string]int // 叫分（1-4）
+	banker      string
+	oxTypes     map[string]string // 牌型记录
+
+	gameOver bool
+	result   *game.GameResult
+}
+
+func New() game.Game {
+	return &Engine{
+		playerCards: make(map[string]game.Cards),
+		bids:        make(map[string]int),
+		oxTypes:     make(map[string]string),
+		phase:       game.PhaseWaiting,
+	}
+}
+
+func (e *Engine) GameType() string { return "niuniu" }
+func (e *Engine) MinPlayers() int  { return 2 }
+func (e *Engine) MaxPlayers() int  { return 6 }
+
+func (e *Engine) Init(players []string, config game.GameConfig) error {
+	if len(players) < e.MinPlayers() || len(players) > e.MaxPlayers() {
+		return errors.New("niuniu: invalid player count")
+	}
+	e.players = make([]string, len(players))
+	copy(e.players, players)
+	e.config = config
+	e.turnIdx = 0
+	e.phase = game.PhaseWaiting
+	e.gameOver = false
+	e.bids = make(map[string]int)
+	e.oxTypes = make(map[string]string)
+	e.playerCards = make(map[string]game.Cards)
+	return nil
+}
+
+func (e *Engine) DealCards() error {
+	deck := make(game.Cards, 0)
+	for suit := game.Spade; suit <= game.Club; suit++ {
+		for rank := game.Rank3; rank <= game.Rank2; rank++ {
+			deck = append(deck, game.NewCard(suit, rank))
+		}
+	}
+	rand.Shuffle(len(deck), func(i, j int) { deck[i], deck[j] = deck[j], deck[i] })
+
+	cardsPerPlayer := 5
+	for i, pid := range e.players {
+		hand := make(game.Cards, cardsPerPlayer)
+		copy(hand, deck[i*cardsPerPlayer:(i+1)*cardsPerPlayer])
+		sort.Sort(hand)
+		e.playerCards[pid] = hand
+	}
+	e.phase = game.PhaseBetting
+	e.turnIdx = 0
+	return nil
+}
+
+func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
+	switch e.phase {
+	case game.PhaseBetting:
+		if action.Type != game.ActionBet {
+			return &game.ActionResult{Valid: false, Message: "expect bet action"}, nil
+		}
+		var d struct {
+			Multiplier int `json:"multiplier"`
+		}
+		if err := json.Unmarshal(action.Data, &d); err != nil || d.Multiplier < 1 || d.Multiplier > 4 {
+			return &game.ActionResult{Valid: false, Message: "invalid bet"}, nil
+		}
+		// 仅允许当前回合玩家操作
+		if action.PlayerID != e.currentTurn() {
+			return &game.ActionResult{Valid: false, Message: "not your turn"}, nil
+		}
+		e.bids[action.PlayerID] = d.Multiplier
+		e.turnIdx = (e.turnIdx + 1) % len(e.players)
+
+		if len(e.bids) == len(e.players) {
+			best := -1
+			for pid, mul := range e.bids {
+				if mul > best {
+					best = mul
+					e.banker = pid
+				}
+			}
+			e.phase = game.PhaseResult
+			e.gameOver = true
+			e.computeResult()
+		}
+		return &game.ActionResult{
+			Valid:    true,
+			NextTurn: e.currentTurn(),
+			GameOver: e.gameOver,
+		}, nil
+	default:
+		return &game.ActionResult{Valid: false, Message: "wrong phase"}, nil
+	}
+}
+
+func (e *Engine) currentTurn() string {
+	if e.turnIdx < len(e.players) {
+		return e.players[e.turnIdx]
+	}
+	return ""
+}
+
+// computeResult 根据牛牛规则计算胜负
+func (e *Engine) computeResult() {
+	for pid := range e.players {
+		e.oxTypes[pid] = calcOxType(e.playerCards[pid])
+	}
+	bankerOx := e.oxTypes[e.banker]
+
+	winners := make([]string, 0)
+	losers := make([]string, 0)
+	scores := make(map[string]int64)
+
+	for _, pid := range e.players {
+		if pid == e.banker {
+			continue
+		}
+		playerOx := e.oxTypes[pid]
+		bankerWins := compareOx(bankerOx, playerOx) > 0
+		multiplier := int64(e.bids[pid])
+		if multiplier == 0 {
+			multiplier = 1
+		}
+		if bankerWins {
+			losers = append(losers, pid)
+			scores[pid] = -multiplier * e.config.BaseScore
+		} else {
+			winners = append(winners, pid)
+			scores[pid] = multiplier * e.config.BaseScore
+		}
+	}
+	// 庄家永远视为赢方（如果与他比的人都算过，这里补上）
+	if _, ok := scores[e.banker]; !ok {
+		scores[e.banker] = 0
+	}
+	winners = append(winners, e.banker)
+
+	e.result = &game.GameResult{
+		Winners: winners,
+		Losers:  losers,
+		Scores:  scores,
+	}
+}
+
+// 比较牌型等级，从小到大排列：无牛 < 牛1 < ... < 牛9 < 牛牛 < 炸弹牛 < 五花牛
+func compareOx(a, b string) int {
+	order := map[string]int{
+		"无牛": 0,
+		"牛1": 1,
+		"牛2": 2,
+		"牛3": 3,
+		"牛4": 4,
+		"牛5": 5,
+		"牛6": 6,
+		"牛7": 7,
+		"牛8": 8,
+		"牛9": 9,
+		"牛牛": 10,
+		"炸弹牛": 11,
+		"五花牛": 12,
+	}
+	oa, okA := order[a]
+	ob, okB := order[b]
+	if !okA && !okB {
+		return 0
+	}
+	if !okA {
+		return -1
+	}
+	if !okB {
+		return 1
+	}
+	if oa > ob {
+		return 1
+	}
+	if oa < ob {
+		return -1
+	}
+	return 0
+}
+
+// calcOxType 根据5张手牌计算牛牛牌型
+func calcOxType(hand game.Cards) string {
+	if len(hand) != 5 {
+		return "无牛"
+	}
+	// 五花牛：所有牌均为 J/Q/K
+	allFace := true
+	for _, c := range hand {
+		if c.Rank != game.RankJ && c.Rank != game.RankQ && c.Rank != game.RankK {
+			allFace = false
+			break
+		}
+	}
+	if allFace {
+		return "五花牛"
+	}
+
+	// 炸弹牛：四张点数相同
+	rankCount := make(map[int]int)
+	for _, c := range hand {
+		rankCount[cardValue(c)]++
+	}
+	for _, cnt := range rankCount {
+		if cnt == 4 {
+			return "炸弹牛"
+		}
+	}
+
+	vals := make([]int, 5)
+	for i, c := range hand {
+		vals[i] = cardValue(c)
+	}
+	ox := 0
+	bestOx := -1
+	found := false
+	// 枚举三张组合
+	for i := 0; i < len(vals); i++ {
+		for j := i + 1; j < len(vals); j++ {
+			for k := j + 1; k < len(vals); k++ {
+				if (vals[i]+vals[j]+vals[k])%10 == 0 {
+					ox = (vals[(idxSum15(i,j,k))] + vals[(idxSum15(j,k,i))]) % 10 // 剩余两张
+					// actually compute correct remaining
+					_ = ox
+					// approach: compute sum of all, subtract three, easier:
+					total := 0
+					for idx := 0; idx < 5; idx++ {
+						if idx != i && idx != j && idx != k {
+							total += vals[idx]
+						}
+					}
+					ox = total % 10
+					if ox > bestOx {
+						bestOx = ox
+						found = true
+					}
+				}
+			}
+		}
+	}
+	if !found {
+		return "无牛" // 无牛
+	}
+	if bestOx == 0 {
+		return "牛牛"
+	}
+	return "牛" + string('0'+byte(bestOx))
+}
+
+func idxSum15(a, b, c int) int { return a + b + c } // placeholder not used
+
+// cardValue 计算牛牛点数
+func cardValue(c game.Card) int {
+	switch c.Rank {
+	case game.RankA:
+		return 1
+	case game.Rank2:
+		return 2
+	case game.RankJ, game.RankQ, game.RankK, game.Rank10:
+		return 10
+	default:
+		// 3-9
+		return int(c.Rank)
+	}
+}
+
+func (e *Engine) GetPublicState() json.RawMessage {
+	st := game.GameState{
+		Game:    e.GameType(),
+		Phase:   e.phase,
+		Players: e.players,
+		Turn:    e.currentTurn(),
+	}
+	raw, _ := json.Marshal(st)
+	return raw
+}
+
+func (e *Engine) GetSelfState(playerID string) json.RawMessage {
+	st := game.GameState{
+		Game:    e.GameType(),
+		Phase:   e.phase,
+		Players: e.players,
+		Turn:    e.currentTurn(),
+		SelfInfo: json.RawMessage(mustMarshal(map[string]interface{}{
+			"hand": e.playerCards[playerID],
+			"bid":  e.bids[playerID],
+		})),
+	}
+	raw, _ := json.Marshal(st)
+	return raw
+}
+
+func mustMarshal(v interface{}) []byte {
+	b, _ := json.Marshal(v)
+	return b
+}
+
+func (e *Engine) IsGameOver() bool           { return e.gameOver }
+func (e *Engine) GetResult() *game.GameResult { return e.result }
+
+func (e *Engine) AIDecide(playerID string) (game.Action, error) {
+	mul := rand.Intn(4) + 1
+	payload, _ := json.Marshal(map[string]int{"multiplier": mul})
+	return game.Action{
+		Type:     game.ActionBet,
+		PlayerID: playerID,
+		Data:     json.RawMessage(payload),
+	}, nil
+}
