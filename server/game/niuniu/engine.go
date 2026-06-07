@@ -125,7 +125,7 @@ func (e *Engine) currentTurn() string {
 
 // computeResult 根据牛牛规则计算胜负
 func (e *Engine) computeResult() {
-	for pid := range e.players {
+	for _, pid := range e.players {
 		e.oxTypes[pid] = calcOxType(e.playerCards[pid])
 	}
 	bankerOx := e.oxTypes[e.banker]
