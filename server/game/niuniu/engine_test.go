@@ -215,3 +215,122 @@ func TestFullAIGame(t *testing.T) {
 		t.Error("no winner after full AI game")
 	}
 }
+
+// 额外测试：无牛
+func TestOxZero(t *testing.T) {
+	// 1,2,5,8,9 任意三张之和均不能整除10
+	hand := game.Cards{
+		game.NewCard(game.Spade, game.RankA),
+		game.NewCard(game.Spade, game.Rank2),
+		game.NewCard(game.Spade, game.Rank5),
+		game.NewCard(game.Spade, game.Rank8),
+		game.NewCard(game.Spade, game.Rank9),
+	}
+	if got := calcOxType(hand); got != "无牛" {
+		t.Errorf("expected 无牛, got %s", got)
+	}
+}
+
+// 牛2：2+3+5=10，剩余 4+8=12 -> 牛2
+func TestOxTwo(t *testing.T) {
+	hand := game.Cards{
+		game.NewCard(game.Spade, game.Rank2),
+		game.NewCard(game.Heart, game.Rank3),
+		game.NewCard(game.Club, game.Rank5),
+		game.NewCard(game.Diamond, game.Rank4),
+		game.NewCard(game.Spade, game.Rank8),
+	}
+	if got := calcOxType(hand); got != "牛2" {
+		t.Errorf("expected 牛2, got %s", got)
+	}
+}
+
+// 牛3：1+4+5=10，剩余 1+2=3 -> 牛3
+func TestOxThree(t *testing.T) {
+	hand := game.Cards{
+		game.NewCard(game.Spade, game.RankA),
+		game.NewCard(game.Heart, game.Rank4),
+		game.NewCard(game.Club, game.Rank5),
+		game.NewCard(game.Diamond, game.RankA),
+		game.NewCard(game.Spade, game.Rank2),
+	}
+	if got := calcOxType(hand); got != "牛3" {
+		t.Errorf("expected 牛3, got %s", got)
+	}
+}
+
+// 牛5：2+8+10=20，剩余 6+9=15 -> 牛5
+func TestOxFive(t *testing.T) {
+	hand := game.Cards{
+		game.NewCard(game.Spade, game.Rank2),
+		game.NewCard(game.Heart, game.Rank8),
+		game.NewCard(game.Club, game.Rank10),
+		game.NewCard(game.Diamond, game.Rank6),
+		game.NewCard(game.Spade, game.Rank9),
+	}
+	if got := calcOxType(hand); got != "牛5" {
+		t.Errorf("expected 牛5, got %s", got)
+	}
+}
+
+// 牛7：3+7+10=20，剩余 1+6=7 -> 牛7
+func TestOxSeven(t *testing.T) {
+	hand := game.Cards{
+		game.NewCard(game.Spade, game.Rank3),
+		game.NewCard(game.Heart, game.Rank7),
+		game.NewCard(game.Club, game.Rank10),
+		game.NewCard(game.Diamond, game.RankA),
+		game.NewCard(game.Spade, game.Rank6),
+	}
+	if got := calcOxType(hand); got != "牛7" {
+		t.Errorf("expected 牛7, got %s", got)
+	}
+}
+
+// 五花牛（全 JQK）
+func TestOxFiveFlowerAllPictures(t *testing.T) {
+	hand := game.Cards{
+		game.NewCard(game.Spade, game.RankJ),
+		game.NewCard(game.Heart, game.RankJ),
+		game.NewCard(game.Club, game.RankQ),
+		game.NewCard(game.Diamond, game.RankK),
+		game.NewCard(game.Spade, game.RankK),
+	}
+	if got := calcOxType(hand); got != "五花牛" {
+		t.Errorf("expected 五花牛, got %s", got)
+	}
+}
+
+// 抢庄同分时 banker 的确定
+func TestBiddingTie(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"p1", "p2", "p3"}
+	if err := e.Init(players, game.GameConfig{BaseScore: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.DealCards(); err != nil {
+		t.Fatal(err)
+	}
+	// p1 和 p2 均出 4 分
+	bid := func(pid string, multiplier int) {
+		data, _ := json.Marshal(map[string]int{"multiplier": multiplier})
+		act := game.Action{
+			Type:     game.ActionBet,
+			PlayerID: pid,
+			Data:     json.RawMessage(data),
+		}
+		res, err := e.HandleAction(act)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Valid {
+			t.Fatalf("bid invalid for %s: %s", pid, res.Message)
+		}
+	}
+	bid("p1", 4)
+	bid("p2", 4)
+	bid("p3", 3)
+	if e.banker != "p1" && e.banker != "p2" {
+		t.Errorf("expected banker p1 or p2, got %s", e.banker)
+	}
+}

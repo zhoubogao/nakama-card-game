@@ -351,3 +351,193 @@ func TestAIGame(t *testing.T) {
 		t.Fatalf("winner score wrong: want %d, got %v", cfg.BaseScore, s)
 	}
 }
+
+// 新增测试：不在当前回合出牌
+func TestOutOfTurnPlay(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	if err := e.Init(players, cfg); err != nil {
+		t.Fatal(err)
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	// 使用 B 打出牌，但当前回合是 A
+	data, _ := json.Marshal(game.Cards{game.NewCard(game.Spade, game.Rank4)})
+	act := game.Action{
+		Type:     game.ActionPlayCards,
+		PlayerID: "B",
+		Data:     json.RawMessage(data),
+	}
+	res, err := e.HandleAction(act)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Valid {
+		t.Fatal("expected invalid play because it is not B's turn")
+	}
+}
+
+// 剩余牌计分：检查失败者剩余的牌会影响分数
+func TestRemainingCardsScore(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	if err := e.Init(players, cfg); err != nil {
+		t.Fatal(err)
+	}
+	// 玩家 A 一手出完，B 和 C 剩多张
+	e.playerCards = map[string]game.Cards{
+		"A": game.Cards{game.NewCard(game.Spade, game.Rank5)},
+		"B": game.Cards{
+			game.NewCard(game.Heart, game.Rank6),
+			game.NewCard(game.Club, game.Rank7),
+			game.NewCard(game.Diamond, game.Rank8),
+		},
+		"C": game.Cards{
+			game.NewCard(game.Spade, game.Rank2),
+			game.NewCard(game.Heart, game.Rank3),
+			game.NewCard(game.Club, game.Rank4),
+			game.NewCard(game.Diamond, game.Rank5),
+		},
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	data, _ := json.Marshal(e.playerCards["A"])
+	res, err := e.HandleAction(game.Action{
+		Type:     game.ActionPlayCards,
+		PlayerID: "A",
+		Data:     json.RawMessage(data),
+	})
+	if err != nil || !res.Valid || !res.GameOver {
+		t.Fatalf("expected valid game‑over play, got %v %v", err, res)
+	}
+
+	result := e.GetResult()
+	if result == nil {
+		t.Fatal("no result")
+	}
+	// 输家分数应为负数
+	for _, loser := range result.Losers {
+		if s := result.Scores[loser]; s >= 0 {
+			t.Errorf("loser %s score %d, should be negative (remaining cards penalty)", loser, s)
+		}
+	}
+}
+
+// 炸弹翻倍：出炸弹后得分加倍
+func TestSingleBombDouble(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	if err := e.Init(players, cfg); err != nil {
+		t.Fatal(err)
+	}
+	// 炸弹：四张相同的牌
+	bomb := game.Cards{
+		game.NewCard(game.Spade, game.Rank7),
+		game.NewCard(game.Heart, game.Rank7),
+		game.NewCard(game.Club, game.Rank7),
+		game.NewCard(game.Diamond, game.Rank7),
+	}
+	single := game.NewCard(game.Spade, game.Rank3)
+	hand := append(bomb, single)
+
+	// 设置手牌
+	e.playerCards = map[string]game.Cards{
+		"A": hand,
+		"B": game.Cards{game.NewCard(game.Heart, game.Rank4)},
+		"C": game.Cards{game.NewCard(game.Club, game.Rank5)},
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	bombData, _ := json.Marshal(bomb)
+	res1, err := e.HandleAction(game.Action{
+		Type:     game.ActionPlayCards,
+		PlayerID: "A",
+		Data:     json.RawMessage(bombData),
+	})
+	if err != nil || !res1.Valid {
+		t.Fatalf("bomb play invalid: %v %v", err, res1.Message)
+	}
+
+	singleData, _ := json.Marshal(game.Cards{single})
+	res2, err := e.HandleAction(game.Action{
+		Type:     game.ActionPlayCards,
+		PlayerID: "A",
+		Data:     json.RawMessage(singleData),
+	})
+	if err != nil || !res2.Valid || !res2.GameOver {
+		t.Fatalf("final play invalid: %v %v", err, res2.Message)
+	}
+
+	result := e.GetResult()
+	if result == nil {
+		t.Fatal("no result")
+	}
+	expected := cfg.BaseScore * 2 // 炸弹加倍
+	winner := result.Winners[0]
+	if s := result.Scores[winner]; s != expected {
+		t.Errorf("winner %s score %d, want %d (bomb double)", winner, s, expected)
+	}
+}
+
+// 两个炸弹：得分应为 base * 4
+func TestDoubleBombQuadruple(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	if err := e.Init(players, cfg); err != nil {
+		t.Fatal(err)
+	}
+	bomb1 := game.Cards{
+		game.NewCard(game.Spade, game.Rank7),
+		game.NewCard(game.Heart, game.Rank7),
+		game.NewCard(game.Club, game.Rank7),
+		game.NewCard(game.Diamond, game.Rank7),
+	}
+	bomb2 := game.Cards{
+		game.NewCard(game.Spade, game.Rank8),
+		game.NewCard(game.Heart, game.Rank8),
+		game.NewCard(game.Club, game.Rank8),
+		game.NewCard(game.Diamond, game.Rank8),
+	}
+	single := game.NewCard(game.Spade, game.Rank3)
+	hand := append(append(bomb1, bomb2...), single)
+
+	e.playerCards = map[string]game.Cards{
+		"A": hand,
+		"B": game.Cards{game.NewCard(game.Heart, game.Rank4)},
+		"C": game.Cards{game.NewCard(game.Club, game.Rank5)},
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	play := func(cards game.Cards) {
+		data, _ := json.Marshal(cards)
+		res, err := e.HandleAction(game.Action{
+			Type:     game.ActionPlayCards,
+			PlayerID: "A",
+			Data:     json.RawMessage(data),
+		})
+		if err != nil || !res.Valid {
+			t.Fatalf("play invalid: %v %v", err, res)
+		}
+	}
+	play(bomb1)
+	play(bomb2)
+	play(game.Cards{single})
+
+	result := e.GetResult()
+	if result == nil {
+		t.Fatal("no result")
+	}
+	expected := cfg.BaseScore * 4 // 两个炸弹 -> 4 倍
+	winner := result.Winners[0]
+	if s := result.Scores[winner]; s != expected {
+		t.Errorf("winner %s score %d, want %d (two bombs)", winner, s, expected)
+	}
+}
