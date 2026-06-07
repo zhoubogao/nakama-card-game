@@ -54,28 +54,28 @@ type PlayedCards struct {
 // ─── 斗地主引擎 ───
 
 type Engine struct {
-	players           []string
-	hands             map[string]game.Cards
-	deck              game.Cards
-	bottomCards       game.Cards
-	landlord          string
-	turn              string
-	lastPlay          *PlayedCards
-	lastPlayer        string
-	passCount         int
-	phase             game.Phase
-	baseScore         int64
-	scores            map[string]int64
-	bids              map[string]int
-	currentBid        int
-	bidWinner         string
-	seenBids          int
-	config            game.GameConfig
+	players          []string
+	hands            map[string]game.Cards
+	deck             game.Cards
+	bottomCards      game.Cards
+	landlord         string
+	turn             string
+	lastPlay         *PlayedCards
+	lastPlayer       string
+	passCount        int
+	phase            game.Phase
+	baseScore        int64
+	scores           map[string]int64
+	bids             map[string]int
+	currentBid       int
+	bidWinner        string
+	seenBids         int
+	config           game.GameConfig
 	// 加倍相关
-	doublingCount      int
-	doubleMultiplier   map[string]int
-	farmerPlayed       bool
-	landLordPlayCount  int
+	doublingCount     int
+	doubleMultiplier  map[string]int
+	farmerPlayed      bool
+	landLordPlayCount int
 }
 
 func New() *Engine {
@@ -907,7 +907,13 @@ func canBeat(newCards game.Cards, newType HandType, oldCards game.Cards, oldType
 	if len(newCards) != len(oldCards) {
 		return false
 	}
-	// 顺子类: 同长度比最大牌
+
+	// 三带一 / 三带二 只比较三张的大小
+	if newType == TypeTriplePlusOne || newType == TypeTriplePlusTwo {
+		return int(getTripleRank(newCards)) > int(getTripleRank(oldCards))
+	}
+
+	// 顺子、连对、飞机比较最大牌
 	return getMaxRank(newCards) > getMaxRank(oldCards)
 }
 
@@ -919,6 +925,17 @@ func getMaxRank(cards game.Cards) int {
 		}
 	}
 	return maxR
+}
+
+// getTripleRank 返回三张牌中数量为3的牌值（仅对三带系列合法）
+func getTripleRank(cards game.Cards) game.Rank {
+	h := rankHistogram(cards)
+	for r, c := range h {
+		if c == 3 {
+			return r
+		}
+	}
+	return game.Rank(0) // 不应该出现
 }
 
 // ─── AI 逻辑 ───
@@ -941,23 +958,31 @@ func findLeadPlay(hand game.Cards) game.Cards {
 	if b := findBomb(hand, h); b != nil {
 		return b
 	}
-	// 4. 最长顺子（≥5）
+	// 4. 飞机不带
+	if a := findPlainAirplane(hand); a != nil {
+		return a
+	}
+	// 5. 最长连对
+	if p := findLongestConsecutivePairs(hand); p != nil {
+		return p
+	}
+	// 6. 最长顺子（≥5）
 	if s := findLongestStraight(hand); s != nil {
 		return s
 	}
-	// 5. 对子优先
+	// 7. 对子优先
 	for r, cnt := range h {
 		if cnt >= 2 && n > 2 {
 			return findRankCards(hand, r, 2)
 		}
 	}
-	// 6. 三张
+	// 8. 三张
 	for r, cnt := range h {
 		if cnt >= 3 {
 			return findRankCards(hand, r, 3)
 		}
 	}
-	// 7. 最小的单张
+	// 9. 最小的单张
 	return game.Cards{hand[0]}
 }
 
@@ -1079,7 +1104,7 @@ func findBestPlay(hand game.Cards, lastPlay *PlayedCards) game.Cards {
 		}
 		return nil
 
-	case TypeTriple, TypeTriplePlusOne, TypeTriplePlusTwo:
+	case TypeTriple:
 		candidates := []int{}
 		for r, cnt := range h {
 			if cnt >= 3 && int(r) > int(lastPlay.Cards[0].Rank) {
@@ -1097,6 +1122,12 @@ func findBestPlay(hand game.Cards, lastPlay *PlayedCards) game.Cards {
 			return findJokers(hand)
 		}
 		return nil
+
+	case TypeTriplePlusOne:
+		return findBestTripleWithAttachment(hand, lastPlay, 1)
+
+	case TypeTriplePlusTwo:
+		return findBestTripleWithAttachment(hand, lastPlay, 2)
 
 	case TypeStraight, TypeConsecutivePairs, TypeAirplane:
 		// 不拆大牌型，只找炸弹或火箭
@@ -1128,6 +1159,167 @@ func findBestPlay(hand game.Cards, lastPlay *PlayedCards) game.Cards {
 		return nil // 无人能压
 	}
 	return nil
+}
+
+// findBestTripleWithAttachment 寻找能压过上家三带一/二的最小组合
+func findBestTripleWithAttachment(hand game.Cards, lastPlay *PlayedCards, needed int) game.Cards {
+	h := rankHistogram(hand)
+	tripleRankOld := getTripleRank(lastPlay.Cards)
+	candidates := []int{}
+	for r, cnt := range h {
+		if cnt >= 3 && int(r) > int(tripleRankOld) {
+			candidates = append(candidates, int(r))
+		}
+	}
+	if len(candidates) == 0 {
+		// 没有更大的三张，尝试炸弹/火箭
+		if b := findSmallestBombGreater(hand, h, int(tripleRankOld)); b != nil {
+			return b
+		}
+		if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
+			return findJokers(hand)
+		}
+		return nil
+	}
+	sort.Ints(candidates)
+	for _, rv := range candidates {
+		r := game.Rank(rv)
+		triple := findRankCards(hand, r, 3)
+		remaining := removeCardsCopy(hand, triple)
+		attachment := findAttachment(remaining, r, needed)
+		if attachment != nil {
+			res := append(triple, attachment...)
+			return res
+		}
+	}
+	// 所有候选都无法搭配带牌，用炸弹/火箭
+	if b := findSmallestBombGreater(hand, h, int(tripleRankOld)); b != nil {
+		return b
+	}
+	if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
+		return findJokers(hand)
+	}
+	return nil
+}
+
+func removeCardsCopy(hand, toRemove game.Cards) game.Cards {
+	remaining, ok := removeCards(hand, toRemove)
+	if !ok {
+		return hand
+	}
+	return remaining
+}
+
+func findAttachment(hand game.Cards, excludeRank game.Rank, needed int) game.Cards {
+	if needed == 1 {
+		for _, c := range hand {
+			if c.Rank != excludeRank {
+				return game.Cards{c}
+			}
+		}
+		return nil
+	}
+	if needed == 2 {
+		for r, cnt := range rankHistogram(hand) {
+			if cnt >= 2 && r != excludeRank {
+				return findRankCards(hand, r, 2)
+			}
+		}
+		return nil
+	}
+	return nil
+}
+
+func findPlainAirplane(hand game.Cards) game.Cards {
+	rankCards := make(map[game.Rank][]game.Card)
+	for _, c := range hand {
+		if c.Rank >= game.Rank2 || c.Rank == game.RankSmallJoker || c.Rank == game.RankBigJoker {
+			continue
+		}
+		rankCards[c.Rank] = append(rankCards[c.Rank], c)
+	}
+	ranks := make([]int, 0)
+	for r, cards := range rankCards {
+		if len(cards) >= 3 {
+			ranks = append(ranks, int(r))
+		}
+	}
+	if len(ranks) < 2 {
+		return nil
+	}
+	sort.Ints(ranks)
+	bestStart, bestLen := 0, 0
+	start := 0
+	for i := 1; i <= len(ranks); i++ {
+		if i < len(ranks) && ranks[i] == ranks[i-1]+1 {
+			continue
+		}
+		length := i - start
+		if length >= 2 && length > bestLen {
+			bestLen = length
+			bestStart = start
+		}
+		start = i
+	}
+	if bestLen < 2 {
+		return nil
+	}
+	result := make(game.Cards, 0, bestLen*3)
+	for _, rv := range ranks[bestStart : bestStart+bestLen] {
+		r := game.Rank(rv)
+		cards := rankCards[r]
+		result = append(result, cards[0], cards[1], cards[2])
+	}
+	if classify(result) != TypeAirplane {
+		return nil
+	}
+	return result
+}
+
+func findLongestConsecutivePairs(hand game.Cards) game.Cards {
+	rankCards := make(map[game.Rank][]game.Card)
+	for _, c := range hand {
+		if c.Rank >= game.Rank2 || c.Rank == game.RankSmallJoker || c.Rank == game.RankBigJoker {
+			continue
+		}
+		rankCards[c.Rank] = append(rankCards[c.Rank], c)
+	}
+	ranks := make([]int, 0)
+	for r, cards := range rankCards {
+		if len(cards) >= 2 {
+			ranks = append(ranks, int(r))
+		}
+	}
+	if len(ranks) < 3 {
+		return nil
+	}
+	sort.Ints(ranks)
+	bestStart, bestLen := 0, 0
+	start := 0
+	for i := 1; i <= len(ranks); i++ {
+		if i < len(ranks) && ranks[i] == ranks[i-1]+1 {
+			continue
+		}
+		length := i - start
+		if length >= 3 && length > bestLen {
+			bestLen = length
+			bestStart = start
+		}
+		start = i
+	}
+	if bestLen < 3 {
+		return nil
+	}
+	result := make(game.Cards, 0, bestLen*2)
+	for _, rv := range ranks[bestStart : bestStart+bestLen] {
+		r := game.Rank(rv)
+		cards := rankCards[r]
+		result = append(result, cards[0], cards[1])
+	}
+	if classify(result) != TypeConsecutivePairs {
+		return nil
+	}
+	return result
 }
 
 func findSmallestBombGreater(hand game.Cards, h map[game.Rank]int, minRank int) game.Cards {
