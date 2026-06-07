@@ -188,17 +188,17 @@ func (e *Engine) computeResult() {
 // 比较牌型等级，从小到大排列：无牛 < 牛1 < ... < 牛9 < 牛牛 < 炸弹牛 < 五花牛
 func compareOx(a, b string) int {
 	order := map[string]int{
-		"无牛": 0,
-		"牛1": 1,
-		"牛2": 2,
-		"牛3": 3,
-		"牛4": 4,
-		"牛5": 5,
-		"牛6": 6,
-		"牛7": 7,
-		"牛8": 8,
-		"牛9": 9,
-		"牛牛": 10,
+		"无牛":   0,
+		"牛1":   1,
+		"牛2":   2,
+		"牛3":   3,
+		"牛4":   4,
+		"牛5":   5,
+		"牛6":   6,
+		"牛7":   7,
+		"牛8":   8,
+		"牛9":   9,
+		"牛牛":  10,
 		"炸弹牛": 11,
 		"五花牛": 12,
 	}
@@ -239,7 +239,7 @@ func calcOxType(hand game.Cards) string {
 		return "五花牛"
 	}
 
-	// 炸弹牛：四张点数相同的牌（根据牌面点数）
+	// 炸弹牛：四张点数相同的牌
 	rankCount := make(map[int]int)
 	for _, c := range hand {
 		rankCount[int(c.Rank)]++
@@ -261,7 +261,6 @@ func calcOxType(hand game.Cards) string {
 		for j := i + 1; j < 5; j++ {
 			for k := j + 1; k < 5; k++ {
 				if (vals[i]+vals[j]+vals[k])%10 == 0 {
-					// 计算剩余两张之和的余数
 					sumRemain := 0
 					for idx := 0; idx < 5; idx++ {
 						if idx != i && idx != j && idx != k {
@@ -270,10 +269,8 @@ func calcOxType(hand game.Cards) string {
 					}
 					ox := sumRemain % 10
 					if ox == 0 {
-						// 牛牛是最佳情况，直接返回
 						return "牛牛"
 					}
-					// 记录最大余数（牛9 > 牛8 > ... > 牛1）
 					if ox > bestOx {
 						bestOx = ox
 					}
@@ -288,7 +285,6 @@ func calcOxType(hand game.Cards) string {
 	return "牛" + string('0'+byte(bestOx))
 }
 
-// cardValue 计算牛牛点数
 func cardValue(c game.Card) int {
 	switch c.Rank {
 	case game.RankA:
@@ -300,6 +296,22 @@ func cardValue(c game.Card) int {
 	default:
 		// 3-9
 		return int(c.Rank)
+	}
+}
+
+func betMultiplier(ox string) int {
+	switch ox {
+	case "五花牛", "炸弹牛":
+		return 4
+	case "牛牛":
+		return 3
+	case "牛9", "牛8", "牛7":
+		return 2
+	case "牛6", "牛5", "牛4", "牛3", "牛2", "牛1":
+		return 1
+	default:
+		// 无牛等
+		return 1
 	}
 }
 
@@ -338,7 +350,9 @@ func (e *Engine) IsGameOver() bool           { return e.gameOver }
 func (e *Engine) GetResult() *game.GameResult { return e.result }
 
 func (e *Engine) AIDecide(playerID string) (game.Action, error) {
-	mul := rand.Intn(4) + 1
+	hand := e.playerCards[playerID]
+	ox := calcOxType(hand)
+	mul := betMultiplier(ox)
 	payload, _ := json.Marshal(map[string]int{"multiplier": mul})
 	return game.Action{
 		Type:     game.ActionBet,
