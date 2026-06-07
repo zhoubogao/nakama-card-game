@@ -394,8 +394,8 @@ func TestAIDecide(t *testing.T) {
 // ---- 10. 完整AI自动对局 ----
 
 // simple random AI actions that ensure the game ends eventually
-func simAI(e *Engine, playerID string) game.Action {
-	r := rand.Float64()
+func simAI(e *Engine, playerID string, rng *rand.Rand) game.Action {
+	r := rng.Float64()
 	// 有时弃牌
 	if r < 0.1 {
 		return game.Action{Type: game.ActionFold, PlayerID: playerID}
@@ -409,7 +409,7 @@ func simAI(e *Engine, playerID string) game.Action {
 	}
 	// 有对手时，偶尔比牌
 	if len(alive) > 0 && r < 0.15 {
-		target := alive[rand.Intn(len(alive))]
+		target := alive[rng.Intn(len(alive))]
 		return game.Action{
 			Type:     game.ActionCompare,
 			PlayerID: playerID,
@@ -434,7 +434,7 @@ func simAI(e *Engine, playerID string) game.Action {
 }
 
 func TestAIGame(t *testing.T) {
-	rand.Seed(42) // deterministic
+	rng := rand.New(rand.NewSource(42))
 	n := 3
 	e := mustInitEngine(t, n)
 	if err := e.DealCards(); err != nil {
@@ -445,7 +445,7 @@ func TestAIGame(t *testing.T) {
 	for !e.IsGameOver() && rounds < maxRounds {
 		rounds++
 		pid := e.turn
-		act := simAI(e, pid)
+		act := simAI(e, pid, rng)
 		res, err := e.HandleAction(act)
 		if err != nil {
 			t.Fatalf("round %d error: %v", rounds, err)
