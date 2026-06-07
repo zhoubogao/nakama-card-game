@@ -403,7 +403,7 @@ func buildDeck() game.Cards {
 	return d
 }
 
-// ─── 完整的 7 张牌牌力评估 ───
+// ─── 完整的 7 张牌牌力评估 (修正顺子/同花顺排名) ───
 
 // rankOrder 将 game.Rank 转换为标准的扑克排序值
 // 2->0,3->1, ..., A->12
@@ -419,7 +419,6 @@ func evalHand(cards game.Cards) int {
 		return 0
 	}
 
-	// 统计
 	freq := [13]int{}
 	suitMask := [4]uint16{}
 
@@ -431,44 +430,42 @@ func evalHand(cards game.Cards) int {
 	}
 
 	// ------------------- 同花顺 (含皇家同花顺) -------------------
-	var sfLow int = -1
+	// 寻找最高排名（按最高牌比较）的同花顺
+	bestSFHigh := -1  // 最高牌的 rankOrder
 	for s := 0; s < 4; s++ {
-		if bits.OnesCount16(suitMask[s]) < 5 {
+		mask := suitMask[s]
+		if bits.OnesCount16(mask) < 5 {
 			continue
 		}
-		mask := suitMask[s]
 		m2 := mask | (mask << 13)
-		// 从高到低检查，保证找到最高同花顺
+		// 普通顺子
 		for i := 12; i >= 0; i-- {
-			if (m2>>i)&0x1F == 0x1F {
-				// 根据牌型确定低牌位置，并转为正确的起点
-				low := i
-				// 正确处理 A2345 轮子: 若 i==12 且包含 A 与 2，则实际低牌 0
-				if i == 12 && (mask&(1<<0)) != 0 {
-					low = 0
-					// 确保确实五连 (A,2,3,4,5)
-					if ((mask>>12)&1) == 1 && ((mask>>0)&1) == 1 &&
-						((mask>>1)&1) == 1 && ((mask>>2)&1) == 1 && ((mask>>3)&1) == 1 {
-						// 确认轮子成立
-					} else {
-						continue
-					}
+			if ((m2 >> i) & 0x1F) == 0x1F {
+				high := i + 4
+				if high > 12 {
+					high -= 13 // 不应发生
 				}
-				if low > sfLow {
-					sfLow = low
+				if high > bestSFHigh {
+					bestSFHigh = high
 				}
-				break
+				break // 该花色只需检查第一个（最高）顺子
+			}
+		}
+		// 轮子 A-2-3-4-5
+		if (mask&(1<<12)) != 0 && (mask&(1<<0)) != 0 &&
+			(mask&(1<<1)) != 0 && (mask&(1<<2)) != 0 && (mask&(1<<3)) != 0 {
+			if 3 > bestSFHigh {
+				bestSFHigh = 3
 			}
 		}
 	}
-	if sfLow >= 0 {
-		highRank := (sfLow + 4) % 13
-		if highRank == 12 {
+	if bestSFHigh >= 0 {
+		if bestSFHigh == 12 {
 			// 皇家同花顺
 			return 9*10000000000 + 12*100000000
 		}
 		// 普通同花顺
-		return 8*10000000000 + highRank*100000000
+		return 8*10000000000 + bestSFHigh*100000000
 	}
 
 	// ------------------- 四条 -------------------
@@ -476,7 +473,6 @@ func evalHand(cards game.Cards) int {
 		if freq[rk] == 4 {
 			k1 := rk
 			k2 := -1
-			// 找剩余最大单牌
 			for r := 12; r >= 0; r-- {
 				if r == rk {
 					continue
@@ -493,14 +489,12 @@ func evalHand(cards game.Cards) int {
 	// ------------------- 葫芦 -------------------
 	tripRank := -1
 	pairRank := -1
-	// 先找最高的三条
 	for rk := 12; rk >= 0; rk-- {
 		if freq[rk] >= 3 {
 			tripRank = rk
 			break
 		}
 	}
-	// 其次找最高的对子（不能与三条相同）
 	if tripRank >= 0 {
 		for rk := 12; rk >= 0; rk-- {
 			if rk == tripRank {
@@ -519,7 +513,6 @@ func evalHand(cards game.Cards) int {
 	// ------------------- 同花 -------------------
 	for s := 0; s < 4; s++ {
 		if bits.OnesCount16(suitMask[s]) >= 5 {
-			// 收集该花色所有 rank，取最大的 5 张
 			mask := suitMask[s]
 			var ranks []int
 			for rk := 12; rk >= 0; rk-- {
@@ -527,7 +520,6 @@ func evalHand(cards game.Cards) int {
 					ranks = append(ranks, rk)
 				}
 			}
-			// 前5张
 			score := 5 * 10000000000
 			for i := 0; i < 5; i++ {
 				w := 1
@@ -557,27 +549,33 @@ func evalHand(cards game.Cards) int {
 		}
 	}
 	m2 := globalMask | (globalMask << 13)
-	straightLow := -1
-	// 从高到低
+	bestStraightHigh := -1
 	for i := 12; i >= 0; i-- {
-		if (m2>>i)&0x1F == 0x1F {
-			straightLow = i
-			// 轮子特殊处理
-			if i == 12 && (globalMask&(1<<0)) != 0 {
-				straightLow = 0 // 轮子低牌为 0
+		if ((m2 >> i) & 0x1F) == 0x1F {
+			high := i + 4
+			if high > 12 {
+				high -= 13
+			}
+			if high > bestStraightHigh {
+				bestStraightHigh = high
 			}
 			break
 		}
 	}
-	if straightLow >= 0 {
-		highRank := (straightLow + 4) % 13
-		return 4*10000000000 + highRank*100000000
+	// 轮子
+	if (globalMask&(1<<12)) != 0 && (globalMask&(1<<0)) != 0 &&
+		(globalMask&(1<<1)) != 0 && (globalMask&(1<<2)) != 0 && (globalMask&(1<<3)) != 0 {
+		if 3 > bestStraightHigh {
+			bestStraightHigh = 3
+		}
+	}
+	if bestStraightHigh >= 0 {
+		return 4*10000000000 + bestStraightHigh*100000000
 	}
 
 	// ------------------- 三条 -------------------
 	for rk := 12; rk >= 0; rk-- {
 		if freq[rk] == 3 {
-			// 剩余最高两张单牌 (kicker)
 			remain := []int{}
 			for r := 12; r >= 0; r-- {
 				if r == rk {
@@ -590,7 +588,6 @@ func evalHand(cards game.Cards) int {
 					break
 				}
 			}
-			// 确保有2个(通常有)
 			score := 3 * 10000000000
 			score += rk * 100000000
 			if len(remain) > 0 {
@@ -617,7 +614,6 @@ func evalHand(cards game.Cards) int {
 		}
 	}
 	if firstPair >= 0 && secondPair >= 0 {
-		// 找踢脚(除两对之外最大单牌)
 		kicker := -1
 		for rk := 12; rk >= 0; rk-- {
 			if rk == firstPair || rk == secondPair {
@@ -640,7 +636,6 @@ func evalHand(cards game.Cards) int {
 	// ------------------- 一对 -------------------
 	for rk := 12; rk >= 0; rk-- {
 		if freq[rk] == 2 {
-			// 剩余三张最大单牌
 			remain := []int{}
 			for r := 12; r >= 0; r-- {
 				if r == rk {
@@ -683,7 +678,7 @@ func evalHand(cards game.Cards) int {
 	for _, rk := range high {
 		score += rk * w
 		if w > 1 {
-			w /= 100 // 注意最后 w = 100 之后变成 1，但高位需要保持顺序
+			w /= 100
 		} else {
 			w = 1
 		}
