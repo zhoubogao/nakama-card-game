@@ -17,7 +17,7 @@ type Engine struct {
 	turnIdx     int
 	playerCards map[string]game.Cards // 每人5张
 	config      game.GameConfig
-	bids        map[string]int // 叫分（1-4）
+	bids        map[string]int    // 叫分（1-4）
 	banker      string
 	oxTypes     map[string]string // 牌型记录
 
@@ -95,13 +95,30 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 		e.turnIdx = (e.turnIdx + 1) % len(e.players)
 
 		if len(e.bids) == len(e.players) {
+			// 先计算每个玩家的牛型，供平局时比较
+			for _, pid := range e.players {
+				e.oxTypes[pid] = calcOxType(e.playerCards[pid])
+			}
+
 			best := -1
+			var bestPlayers []string
 			for pid, mul := range e.bids {
 				if mul > best {
 					best = mul
+					bestPlayers = []string{pid}
+				} else if mul == best {
+					bestPlayers = append(bestPlayers, pid)
+				}
+			}
+
+			// 同分时比较牛型大小
+			e.banker = bestPlayers[0]
+			for _, pid := range bestPlayers[1:] {
+				if compareOx(e.oxTypes[pid], e.oxTypes[e.banker]) > 0 {
 					e.banker = pid
 				}
 			}
+
 			e.phase = game.PhaseResult
 			e.gameOver = true
 			e.computeResult()
