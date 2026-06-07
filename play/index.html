@@ -196,6 +196,9 @@ body.shake{animation: shake 0.4s ease-in-out}
       <div class="game-card" onclick="startDoudizhuGame()"><div class="icon">🃏</div><div class="name">斗地主</div><div class="info">3人对战</div></div>
       <div class="game-card" onclick="startTexasGame()"><div class="icon">♠️</div><div class="name">德州扑克</div><div class="info">2-9人</div></div>
       <div class="game-card" onclick="startZhaijinhuaGame()"><div class="icon">🎭</div><div class="name">扎金花</div><div class="info">2-6人</div></div>
+      <div class="game-card" onclick="startNiuniuGame()"><div class="icon">🐮</div><div class="name">牛牛</div><div class="info">1v1庄闲</div></div>
+      <div class="game-card" onclick="startPaodekuaiGame()"><div class="icon">🏃‍♂️</div><div class="name">跑得快</div><div class="info">3人竞速</div></div>
+      <div class="game-card" onclick="startGuandanGame()"><div class="icon">🎴</div><div class="name">掼蛋</div><div class="info">2v2团战</div></div>
     </div>
     <div class="leaderboard" id="leaderboard"></div>
   </div>
@@ -220,6 +223,15 @@ body.shake{animation: shake 0.4s ease-in-out}
       <div class="zjh-players" id="zjh-players"></div>
       <div class="zjh-controls" id="zjh-controls"></div>
       <div class="zjh-info" id="zjh-info"></div>
+    </div>
+    <div id="niuniu-table" class="game-table">
+      <div class="niuniu-area"></div>
+    </div>
+    <div id="paodekuai-table" class="game-table">
+      <div class="paodekuai-area"></div>
+    </div>
+    <div id="guandan-table" class="game-table">
+      <div class="guandan-area"></div>
     </div>
   </div>
 </div>
@@ -271,12 +283,15 @@ function setMode(m){
 document.getElementById('gold').textContent = gold;
 
 // ═══ LEADERBOARD ═══
+const GAME_KEYS = ['doudizhu','texas','zhaijinhua','niuniu','paodekuai','guandan'];
+const GAME_LABELS = ['斗地主','德州扑克','扎金花','牛牛','跑得快','掼蛋'];
 function loadStats(){
   let s=localStorage.getItem('gamelogs');
-  if(!s){return {doudizhu:{wins:0,losses:0},texas:{wins:0,losses:0},zhaijinhua:{wins:0,losses:0}};}
+  if(!s) return {};
   try{return JSON.parse(s);}catch(e){return {};}
 }
 function recordResult(game,win){
+  if(!GAME_KEYS.includes(game)) return;
   let stats=loadStats();
   if(!stats[game])stats[game]={wins:0,losses:0};
   if(win)stats[game].wins++;else stats[game].losses++;
@@ -286,12 +301,11 @@ function recordResult(game,win){
 function renderLeaderboard(){
   let stats=loadStats();
   let html='<h3>🏆 排行榜</h3><table><tr><th>游戏</th><th>胜</th><th>负</th><th>胜率</th></tr>';
-  ['斗地主','德州扑克','扎金花'].forEach((name,i)=>{
-    let key=['doudizhu','texas','zhaijinhua'][i];
+  GAME_KEYS.forEach((key,i)=>{
     let s=stats[key]||{wins:0,losses:0};
     let total=s.wins+s.losses||0;
     let rate=total?((s.wins/total)*100).toFixed(1)+'%':'0%';
-    html+=`<tr><td class="game-type">${name}</td><td>${s.wins}</td><td>${s.losses||0}</td><td>${rate}</td></tr>`;
+    html+=`<tr><td class="game-type">${GAME_LABELS[i]}</td><td>${s.wins}</td><td>${s.losses||0}</td><td>${rate}</td></tr>`;
   });
   html+='</table>';
   document.getElementById('leaderboard').innerHTML=html;
@@ -934,6 +948,448 @@ function zjhFinalize(){
   showResult('zhaijinhua', win, detail);
 }
 
+// ═══ NIUNIU ═══
+let niuniu = null;
+function niuniuDeck(){
+  let d=[]; for(let s=0;s<4;s++) for(let r=1;r<=13;r++) d.push({suit:s,rank:r,value:r<=10?r:10});
+  return d;
+}
+function niuniuScore(hand){
+  const values = hand.map(c=>c.value);
+  if(hand.every(c=>c.rank>=11)) return {name:'五花牛',level:6,order:6, high: 13};
+  let cnt={}; hand.forEach(c=>{cnt[c.rank]=(cnt[c.rank]||0)+1;});
+  for(let r in cnt) if(cnt[r]===4) return {name:'炸弹牛', level:5, order:5, high: parseInt(r)};
+  for(let a=0;a<5;a++){
+    for(let b=a+1;b<5;b++){
+      for(let c=b+1;c<5;c++){
+        let sum3 = values[a]+values[b]+values[c];
+        if(sum3%10===0){
+          let rest = values.reduce((s,v,i)=> (i===a||i===b||i===c)?s:s+v,0);
+          let niu = rest%10;
+          let name = niu===0?'牛牛':`牛${niu}`;
+          let level = niu===0?4: niu>=7?3:2;
+          let order = niu===0?4: niu>=7?3:2;
+          let maxRank = Math.max(...hand.map(c=>c.rank));
+          return {name, level, order, high: maxRank};
+        }
+      }
+    }
+  }
+  return {name:'无牛',level:0,order:0, high: Math.max(...hand.map(c=>c.rank))};
+}
+function niuniuCompare(a,b){
+  if(a.order!==b.order) return a.order - b.order;
+  return a.high - b.high;
+}
+function startNiuniuGame(){
+  currentGame='niuniu';
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('table').style.display='block';
+  document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
+  document.getElementById('niuniu-table').classList.add('active');
+  document.getElementById('match-info').textContent='牛牛 - 单人 vs AI庄';
+  niuniu = {dealerHand:[], playerHand:[], betStage:true, round:0, stake:0};
+  renderNiuniuUI();
+}
+function renderNiuniuUI(){
+  const area = document.querySelector('#niuniu-table .niuniu-area');
+  if(!area) return;
+  let html = '<div style="text-align:center;padding:20px">';
+  html += '<h3 style="color:#ffd740">🐮 牛牛</h3>';
+  if(niuniu.betStage){
+    html += '<p>请选择下注倍数</p>';
+    html += '<button class="bid-btn" onclick="niuniuBet(1)">1倍</button>';
+    html += '<button class="bid-btn" onclick="niuniuBet(2)">2倍</button>';
+    html += '<button class="bid-btn" onclick="niuniuBet(3)">3倍</button>';
+  } else {
+    let pScore = niuniuScore(niuniu.playerHand);
+    let dScore = niuniuScore(niuniu.dealerHand);
+    html += '<div style="display:flex;justify-content:center;gap:40px;margin-bottom:10px">';
+    html += `<div><div class="name" style="color:#c8e6c9">庄家</div><div style="font-size:24px">${niuniu.dealerHand.map(c=>cardToEmoji(c)).join(' ')}</div><div style="color:#ffcc80">${dScore.name}</div></div>`;
+    html += `<div><div class="name" style="color:#c8e6c9">你</div><div style="font-size:24px">${niuniu.playerHand.map(c=>cardToEmoji(c)).join(' ')}</div><div style="color:#ffcc80">${pScore.name}</div></div>`;
+    html += '</div>';
+    let comp = niuniuCompare(pScore, dScore);
+    let win = comp>0;
+    let detail = win?'你赢':'你输';
+    if(comp===0) detail='平局';
+    html += `<div style="font-size:20px;color:#fff">结果：${detail}</div>`;
+    let delta = win? niuniu.stake : -niuniu.stake;
+    html += `<div>筹码 ${delta>0?'+':''}${delta}</div>`;
+    html += '<button class="bid-btn" onclick="niuniuReplay()">再来一局</button>';
+  }
+  html += '</div>';
+  area.innerHTML = html;
+}
+function niuniuBet(mul){
+  let cost = 10 * mul;
+  if(gold < cost){alert('金币不足');return;}
+  let deck = niuniuDeck(); shuffle(deck);
+  niuniu.playerHand = deck.slice(0,5);
+  niuniu.dealerHand = deck.slice(5,10);
+  niuniu.stake = cost;
+  let pScore = niuniuScore(niuniu.playerHand);
+  let dScore = niuniuScore(niuniu.dealerHand);
+  let comp = niuniuCompare(pScore, dScore);
+  let win = comp>0;
+  let delta = win? cost : -cost;
+  updateGold(delta);
+  niuniu.betStage = false;
+  renderNiuniuUI();
+  setTimeout(()=>{
+    recordResult('niuniu', win);
+    let detail = win?`你赢了${cost}金币`:`你输了${cost}金币`;
+    showResult('niuniu', win, detail);
+  },500);
+}
+function niuniuReplay(){
+  niuniu.betStage = true;
+  niuniu.playerHand = [];
+  niuniu.dealerHand = [];
+  renderNiuniuUI();
+}
+
+// ═══ PAODEKUAI ═══
+let pk = null;
+function pkDeck(){ return buildDeck(); }
+function pkClassify(cards){
+  if(cards.length===2&&cards[0].r===R.SJ&&cards[1].r===R.BJ) return 'rocket';
+  let cnt={}; cards.forEach(c=>cnt[c.r]=(cnt[c.r]||0)+1);
+  let vals=Object.values(cnt);
+  if(cards.length===1) return 'single';
+  if(cards.length===2&&vals.length===1&&vals[0]===2) return 'pair';
+  if(cards.length===3&&vals.length===1&&vals[0]===3) return 'triple';
+  if(cards.length>=5&&cards.every(c=>c.r<R.R2)&&isStraight(cards)) return 'straight';
+  if(cards.length===4&&vals.length===1&&vals[0]===4) return 'bomb';
+  return 'invalid';
+}
+function pkCanBeat(atype,acards,btype,bcards){
+  if(atype==='rocket')return true;
+  if(btype==='rocket')return false;
+  if(atype==='bomb'&&btype!=='bomb')return true;
+  if(atype==='bomb'&&btype==='bomb') return maxRank(acards)>maxRank(bcards);
+  if(atype!==btype||acards.length!==bcards.length)return false;
+  return maxRank(acards)>maxRank(bcards);
+}
+function pkAI(hand,last){
+  if(!last) return [];
+  let h=hand.slice();
+  h.sort((a,b)=>a.r-b.r);
+  if(last.type==='single'){
+    for(let c of h) if(c.r>last.cards[0].r) return [c];
+  }else if(last.type==='pair'){
+    let cnt={}; h.forEach(c=>cnt[c.r]=(cnt[c.r]||0)+1);
+    for(let r in cnt) if(cnt[r]===2&&parseInt(r)>last.cards[0].r){
+      return h.filter(c=>c.r===parseInt(r)).slice(0,2);
+    }
+  }else if(last.type==='triple'){
+    let cnt={}; h.forEach(c=>cnt[c.r]=(cnt[c.r]||0)+1);
+    for(let r in cnt) if(cnt[r]===3&&parseInt(r)>last.cards[0].r){
+      return h.filter(c=>c.r===parseInt(r)).slice(0,3);
+    }
+  }else if(last.type==='straight'){
+    let sz=last.cards.length;
+    for(let start=last.cards[0].r+1; start<=14-sz+1; start++){
+      let seq=[];
+      for(let i=0;i<sz;i++) seq.push(start+i);
+      let possible = seq.every(r=> h.some(c=>c.r===r));
+      if(possible){ return seq.map(r=>h.find(c=>c.r===r));}
+    }
+  }
+  let cnt={}; h.forEach(c=>cnt[c.r]=(cnt[c.r]||0)+1);
+  for(let r in cnt) if(cnt[r]===4) return h.filter(c=>c.r===parseInt(r));
+  if(h.some(c=>c.r===R.SJ)&&h.some(c=>c.r===R.BJ)) return h.filter(c=>c.r===R.SJ||c.r===R.BJ);
+  return [];
+}
+function pkLead(hand){
+  let single = hand.slice().sort((a,b)=>a.r-b.r)[0];
+  return [single];
+}
+function startPaodekuaiGame(){
+  currentGame='paodekuai';
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('table').style.display='block';
+  document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
+  document.getElementById('paodekuai-table').classList.add('active');
+  document.getElementById('match-info').textContent='跑得快 - 单人 vs AI';
+  pk={};
+  let deck=pkDeck(); shuffle(deck);
+  pk.hands={}; pk.players=['me','ai1','ai2'];
+  for(let i=0;i<3;i++) pk.hands[pk.players[i]]=deck.slice(i*16,i*16+16);
+  pk.hands['me'].sort((a,b)=>a.r-b.r);
+  pk.turn = pk.players.find(p=>pk.hands[p].some(c=>c.r===R.R3&&c.s===0))||pk.players[0];
+  pk.lastPlay=null; pk.lastPlayer=''; pk.passCount=0;
+  renderPKUI();
+  if(pk.turn!=='me') pkRunAI();
+}
+function renderPKUI(){
+  let area = document.querySelector('#paodekuai-table .paodekuai-area');
+  if(!area)return;
+  let html='<div style="text-align:center;padding:10px">';
+  pk.players.forEach(id=>{
+    if(id==='me')return;
+    let hand=pk.hands[id];
+    html+=`<div style="margin:4px">🤖 ${id} 剩${hand.length}张</div>`;
+  });
+  html+=`<div id="pk-last" style="color:#ffcc80;margin:6px">${
+    pk.lastPlay?pk.lastPlayer+' 出 '+pk.lastPlay.cards.map(cardStr).join(' '):''
+  }</div>`;
+  html+='<div id="pk-myhand" style="display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:8px"></div>';
+  html+='<div id="pk-actions" style="margin-top:12px"></div>';
+  html+='</div>';
+  area.innerHTML=html;
+  let handDiv = document.getElementById('pk-myhand');
+  let hand = pk.hands['me'];
+  if(handDiv){
+    handDiv.innerHTML = hand.map((c,i)=>{
+      let s = cardStr(c);
+      let isRed=s[0]==='H'||s[0]==='D';
+      let isJoker=s==='SJ'||s==='BJ';
+      let display=isJoker?(s==='SJ'?'🃏':'👑'):(s.slice(1)+(s[0]==='S'?'♠':s[0]==='H'?'♥':s[0]==='D'?'♦':'♣'));
+      return `<div class="hand-card ${isRed?'red':'black'} ${isJoker?'joker':''}" onclick="pkToggle(${i})">${display}</div>`;
+    }).join('');
+  }
+  let actions = document.getElementById('pk-actions');
+  if(actions && pk.turn==='me'){
+    let canPass = pk.lastPlay && pk.lastPlayer!=='me';
+    actions.innerHTML = `<button class="act-btn" onclick="pkPlay()">出牌</button>${
+      canPass?`<button class="act-btn" onclick="pkPass()">不出</button>`:''
+    }`;
+  } else if(actions && pk.turn!=='me'){
+    actions.innerHTML = '';
+  }
+}
+let pkSelected=[];
+function pkToggle(i){
+  let idx=pkSelected.indexOf(i);
+  if(idx>=0) pkSelected.splice(idx,1); else pkSelected.push(i);
+  renderPKUI();
+}
+function pkPlay(){
+  if(!pkSelected.length)return;
+  let cards = pkSelected.sort((a,b)=>a-b).map(i=>pk.hands['me'][i]);
+  let type = pkClassify(cards);
+  if(type==='invalid'){alert('无效牌型');return;}
+  if(pk.lastPlay&&pk.lastPlayer!=='me'){
+    if(!pkCanBeat(type,cards,pk.lastPlay.type,pk.lastPlay.cards)){alert('打不过');return;}
+  }
+  pk.hands['me'] = pk.hands['me'].filter((_,i)=>!pkSelected.includes(i));
+  pk.lastPlay={cards,type}; pk.lastPlayer='me'; pk.passCount=0; pkSelected=[];
+  if(pk.hands['me'].length===0){
+    let remain = pk.hands['ai1'].length+pk.hands['ai2'].length;
+    let win=true; let detail=`你赢！剩余牌数${remain}`;
+    updateGold(remain*2);
+    renderPKUI();
+    showResult('paodekuai',win,detail);
+    return;
+  }
+  pk.turn='ai1'; renderPKUI(); pkRunAI();
+}
+function pkPass(){
+  if(!pk.lastPlay||pk.lastPlayer==='me'){alert('必须出牌');return;}
+  pk.passCount++; if(pk.turn==='me') pk.turn='ai1';
+  if(pk.passCount>=2){pk.lastPlay=null;pk.lastPlayer='';pk.passCount=0;}
+  renderPKUI(); pkRunAI();
+}
+function pkRunAI(){
+  let pid = pk.turn;
+  if(pid==='me'){renderPKUI();return;}
+  setTimeout(()=>{
+    if(!pk||pk.turn!==pid)return;
+    let hand=pk.hands[pid];
+    if(!hand){pk.turn=nextPK(pid);pkRunAI();return;}
+    let action;
+    if(!pk.lastPlay||pk.lastPlayer===pid){
+      let cards = pkLead(hand);
+      action={type:'play',cards};
+    }else{
+      let beat = pkAI(hand,pk.lastPlay);
+      action = beat.length?{type:'play',cards:beat}:{type:'pass'};
+    }
+    if(action.type==='play'){
+      pk.hands[pid]=pk.hands[pid].filter(c=>!action.cards.some(cc=>cc.s===c.s&&cc.r===c.r));
+      pk.lastPlay={cards:action.cards, type:pkClassify(action.cards)}; pk.lastPlayer=pid; pk.passCount=0;
+      if(pk.hands[pid].length===0){
+        let remain = pk.hands['me'].length;
+        let win=false; let detail=`${pid}先走完，你剩${remain}张`;
+        updateGold(-remain*2);
+        renderPKUI();
+        showResult('paodekuai',win,detail);
+        return;
+      }
+    }else{
+      pk.passCount++;
+    }
+    if(pk.passCount>=2){pk.lastPlay=null;pk.lastPlayer='';pk.passCount=0;}
+    pk.turn = nextPK(pid);
+    renderPKUI();
+    pkRunAI();
+  },600);
+}
+function nextPK(id){
+  let idx = pk.players.indexOf(id);
+  return pk.players[(idx+1)%3];
+}
+
+// ═══ GUANDAN ═══
+let gd = null;
+function gdDeck(){ 
+  let d=[]; 
+  for(let set=0;set<2;set++) for(let s=0;s<4;s++) for(let r=1;r<=13;r++) d.push({suit:s,rank:r,value:r<=10?r:10}); 
+  // 4 jokers for 108 cards
+  for(let i=0;i<2;i++) d.push({suit:4, rank:16, value:10, joker:'small'});
+  for(let i=0;i<2;i++) d.push({suit:4, rank:17, value:10, joker:'big'});
+  return d; 
+}
+function gdCardToEmoji(c){
+  if(c.joker) return c.joker==='small'?'🃏':'👑';
+  return cardToEmoji(c);
+}
+function gdClassify(cards){
+  if(cards.length===0)return 'invalid';
+  let cnt={}; cards.forEach(c=>cnt[c.rank]=(cnt[c.rank]||0)+1);
+  let vals=Object.values(cnt);
+  if(cards.length===1)return 'single';
+  if(cards.length===2&&vals.length===1&&vals[0]===2)return 'pair';
+  if(cards.length===3&&vals.length===1&&vals[0]===3)return 'triple';
+  if(cards.length===4&&vals.length===1&&vals[0]===4)return 'bomb';
+  if(cards.length>=5&&vals.every(v=>v===1)&&cards.every(c=>c.rank<14)&&isStraight(cards))return 'straight';
+  return 'invalid';
+}
+function gdCanBeat(atype,acards,btype,bcards){
+  if(atype==='bomb'&&btype!=='bomb')return true;
+  if(atype!==btype||acards.length!==bcards.length)return false;
+  return maxRank(acards)>maxRank(bcards);
+}
+function gdAI(hand,last){
+  if(!last) return [];
+  let h=hand.slice();
+  if(last.type==='single'){
+    for(let c of h) if(c.rank>last.cards[0].rank) return [c];
+  }else if(last.type==='pair'){
+    let cnt={}; h.forEach(c=>cnt[c.rank]=(cnt[c.rank]||0)+1);
+    for(let r in cnt) if(cnt[r]===2&&parseInt(r)>last.cards[0].rank){ return h.filter(c=>c.rank===parseInt(r)).slice(0,2); }
+  }else if(last.type==='triple'){
+    let cnt={}; h.forEach(c=>cnt[c.rank]=(cnt[c.rank]||0)+1);
+    for(let r in cnt) if(cnt[r]===3&&parseInt(r)>last.cards[0].rank){ return h.filter(c=>c.rank===parseInt(r)).slice(0,3); }
+  }
+  let cnt={}; h.forEach(c=>cnt[c.rank]=(cnt[c.rank]||0)+1);
+  for(let r in cnt) if(cnt[r]===4) return h.filter(c=>c.rank===parseInt(r));
+  return [];
+}
+function gdLead(hand){
+  return [hand[0]];
+}
+function startGuandanGame(){
+  currentGame='guandan';
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('table').style.display='block';
+  document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
+  document.getElementById('guandan-table').classList.add('active');
+  document.getElementById('match-info').textContent='掼蛋 - 2v2团战';
+  gd={};
+  let deck=gdDeck(); shuffle(deck);
+  gd.players=['p0','p1','p2','p3']; // 0-you, 1-ally ai, 2-opp,3-opp
+  gd.hands={}; for(let i=0;i<4;i++) gd.hands[gd.players[i]]=deck.slice(i*27,i*27+27);
+  gd.hands['p0'].sort((a,b)=>a.rank-b.rank);
+  gd.turn='p0'; gd.lastPlay=null; gd.lastPlayer=''; gd.passCount=0;
+  renderGDUI();
+}
+function renderGDUI(){
+  let area=document.querySelector('#guandan-table .guandan-area');
+  if(!area)return;
+  let html='';
+  html+='<div style="text-align:center;padding:10px">';
+  html+='<div style="margin:4px">🤖 对家剩牌: '+gd.hands['p2'].length+' / '+gd.hands['p3'].length+'</div>';
+  html+='<div style="margin:4px">🤖 队友剩牌: '+gd.hands['p1'].length+'</div>';
+  html+=`<div id="gd-last" style="color:#ffcc80;margin:6px">${gd.lastPlay?gd.lastPlayer+' 出 '+gd.lastPlay.cards.map(c=>gdCardToEmoji(c)).join(' '):''}</div>`;
+  // 逢人配提示
+  let hasJoker = gd.hands['p0'].some(c=>c.joker);
+  if(hasJoker) html+='<div style="color:#ffd740;margin:4px">逢人配：你有癞子可以替代任意牌组成更大牌型</div>';
+  html+='<div id="gd-myhand" style="display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:8px"></div>';
+  html+='<div id="gd-actions" style="margin-top:12px"></div>';
+  html+='</div>';
+  area.innerHTML=html;
+  let handDiv=document.getElementById('gd-myhand');
+  if(handDiv){
+    handDiv.innerHTML=gd.hands['p0'].map((c,i)=>{
+      let e=gdCardToEmoji(c);
+      return `<div class="hand-card" onclick="gdToggle(${i})">${e}</div>`;
+    }).join('');
+  }
+  let actions=document.getElementById('gd-actions');
+  if(actions && gd.turn==='p0'){
+    let canPass=gd.lastPlay&&gd.lastPlayer!=='p0';
+    actions.innerHTML=`<button class="act-btn" onclick="gdPlay()">出牌</button>${canPass?'<button class="act-btn" onclick="gdPass()">不出</button>':''}`;
+  }else if(actions){
+    actions.innerHTML='';
+  }
+}
+let gdSelected=[];
+function gdToggle(i){ let idx=gdSelected.indexOf(i); if(idx>=0) gdSelected.splice(idx,1); else gdSelected.push(i); renderGDUI(); }
+function gdPlay(){
+  if(!gdSelected.length)return;
+  let cards=gdSelected.sort((a,b)=>a-b).map(i=>gd.hands['p0'][i]);
+  let type=gdClassify(cards);
+  if(type==='invalid'){alert('无效牌型');return;}
+  if(gd.lastPlay&&gd.lastPlayer!=='p0'){
+    if(!gdCanBeat(type,cards,gd.lastPlay.type,gd.lastPlay.cards)){alert('打不过');return;}
+  }
+  gd.hands['p0']=gd.hands['p0'].filter((_,i)=>!gdSelected.includes(i));
+  gd.lastPlay={cards,type};gd.lastPlayer='p0';gd.passCount=0;gdSelected=[];
+  if(gd.hands['p0'].length===0){
+    let win=true; let detail='你队获胜！';
+    updateGold(30);
+    renderGDUI();
+    showResult('guandan',win,detail);
+    return;
+  }
+  gd.turn='p1';renderGDUI();gdRunAI();
+}
+function gdPass(){
+  if(!gd.lastPlay||gd.lastPlayer==='p0'){alert('必须出牌');return;}
+  gd.passCount++;
+  gd.turn='p1';
+  if(gd.passCount>=3){gd.lastPlay=null;gd.lastPlayer='';gd.passCount=0;}
+  renderGDUI();gdRunAI();
+}
+function gdRunAI(){
+  let pid=gd.turn;
+  if(pid==='p0'){renderGDUI();return;}
+  setTimeout(()=>{
+    if(!gd||gd.turn!==pid)return;
+    let hand=gd.hands[pid];
+    if(!hand){gd.turn=gdNext(pid);gdRunAI();return;}
+    let action;
+    if(!gd.lastPlay||gd.lastPlayer===pid){
+      let cards=gdLead(hand); action={type:'play',cards};
+    }else{
+      let beat=gdAI(hand,gd.lastPlay);
+      action=beat.length?{type:'play',cards:beat}:{type:'pass'};
+    }
+    if(action.type==='play'){
+      gd.hands[pid]=gd.hands[pid].filter(c=>!action.cards.some(cc=>cc.s===c.s&&cc.rank===c.rank));
+      gd.lastPlay={cards:action.cards,type:gdClassify(action.cards)};gd.lastPlayer=pid;gd.passCount=0;
+      if(gd.hands[pid].length===0){
+        let win= (pid==='p0'||pid==='p1');
+        let detail=win?'你队获胜':'对手获胜';
+        updateGold(win?30:-30);
+        renderGDUI();
+        showResult('guandan',win,detail);
+        return;
+      }
+    }else{gd.passCount++;}
+    if(gd.passCount>=3){gd.lastPlay=null;gd.lastPlayer='';gd.passCount=0;}
+    gd.turn=gdNext(pid);
+    renderGDUI();
+    gdRunAI();
+  },600);
+}
+function gdNext(id){
+  let list=['p0','p1','p2','p3'];
+  let idx=list.indexOf(id);
+  return list[(idx+1)%4];
+}
+
 // ═══ COMMON RESULT ═══
 function triggerShake(){
   document.body.classList.add('shake');
@@ -968,7 +1424,7 @@ function backToLobby(){
   document.getElementById('lobby').style.display = 'flex';
   document.getElementById('table').style.display = 'none';
   engine = null; myHand=[]; selected=[];
-  texas = null; zjh = null;
+  texas = null; zjh = null; niuniu=null; pk=null; gd=null;
   ddzHistory = [];
   const histEl = document.getElementById('ddz-history');
   if(histEl) histEl.innerHTML = '';
