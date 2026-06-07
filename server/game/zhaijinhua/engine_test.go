@@ -368,26 +368,53 @@ func TestEvalHand(t *testing.T) {
 
 // ---- 9. AI决策 ----
 func TestAIDecide(t *testing.T) {
-	e := mustInitEngine(t, 2)
-	e.DealCards()
+	n := 3 // use 3 players so a fold does not end the game immediately
+	e := mustInitEngine(t, n)
+	if err := e.DealCards(); err != nil {
+		t.Fatal(err)
+	}
 	pid := e.players[0].ID
 	act, err := e.AIDecide(pid)
 	if err != nil {
 		t.Fatalf("AI error: %v", err)
 	}
-	if act.Type != game.ActionBet {
-		t.Errorf("AI type = %s, want %s", act.Type, game.ActionBet)
-	}
 	if act.PlayerID != pid {
-		t.Errorf("AI playerID mismatch")
+		t.Errorf("AI playerID mismatch: got %s want %s", act.PlayerID, pid)
 	}
-	// data should be a valid json
-	var d map[string]interface{}
-	if err := json.Unmarshal(act.Data, &d); err != nil {
-		t.Fatalf("invalid AI data: %v", err)
+
+	// verify that the returned action is of a known type and contains valid data
+	switch act.Type {
+	case game.ActionFold:
+		// fold can have empty or nil data
+	case game.ActionBet:
+		var d map[string]interface{}
+		if err := json.Unmarshal(act.Data, &d); err != nil {
+			t.Fatalf("invalid bet data: %v", err)
+		}
+		betAction, ok := d["bet_action"].(string)
+		if !ok || (betAction != "bet" && betAction != "raise" && betAction != "see_cards") {
+			t.Errorf("unexpected bet_action: %v", betAction)
+		}
+	case game.ActionCompare:
+		var d map[string]interface{}
+		if err := json.Unmarshal(act.Data, &d); err != nil {
+			t.Fatalf("invalid compare data: %v", err)
+		}
+		target, ok := d["target"].(string)
+		if !ok || target == "" {
+			t.Errorf("compare missing target")
+		}
+	default:
+		t.Errorf("unknown action type %s", act.Type)
 	}
-	if d["bet_action"] != "bet" {
-		t.Errorf("unexpected AI bet_action: %v", d["bet_action"])
+
+	// ensure the action can be applied successfully
+	res, err := e.HandleAction(act)
+	if err != nil {
+		t.Fatalf("HandleAction returned error: %v", err)
+	}
+	if !res.Valid {
+		t.Fatalf("AI action invalid: %s", res.Message)
 	}
 }
 
