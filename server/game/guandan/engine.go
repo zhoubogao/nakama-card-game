@@ -12,14 +12,13 @@ import (
 // ─── 掼蛋引擎 ───
 
 type Engine struct {
-	players     []string
-	partner     map[string]string // 搭档关系 (P0↔P2, P1↔P3)
-	phase       game.Phase
-	turnIdx     int
-	playerCards map[string]game.Cards
-	config      game.GameConfig
-
-	bombBonus int64 // 累计炸弹加成分数
+	players        []string
+	partner        map[string]string // 搭档关系 (P0↔P2, P1↔P3)
+	phase          game.Phase
+	turnIdx        int
+	playerCards    map[string]game.Cards
+	config         game.GameConfig
+	bombMultiplier int64 // 炸弹倍率
 
 	gameOver bool
 	result   *game.GameResult
@@ -27,10 +26,10 @@ type Engine struct {
 
 func New() game.Game {
 	return &Engine{
-		playerCards: make(map[string]game.Cards),
-		partner:     make(map[string]string),
-		phase:       game.PhaseWaiting,
-		bombBonus:   0,
+		playerCards:    make(map[string]game.Cards),
+		partner:        make(map[string]string),
+		phase:          game.PhaseWaiting,
+		bombMultiplier: 1,
 	}
 }
 
@@ -54,7 +53,7 @@ func (e *Engine) Init(players []string, config game.GameConfig) error {
 	e.turnIdx = 0
 	e.phase = game.PhaseWaiting
 	e.gameOver = false
-	e.bombBonus = 0
+	e.bombMultiplier = 1
 	e.playerCards = make(map[string]game.Cards)
 	return nil
 }
@@ -103,98 +102,18 @@ func (e *Engine) DealCards() error {
 	return nil
 }
 
-// rankOrder 定义掼蛋牌点数顺序（用于判断顺子）
-var guandanRankOrder = map[game.Rank]int{
-	game.Rank3:  3,
-	game.Rank4:  4,
-	game.Rank5:  5,
-	game.Rank6:  6,
-	game.Rank7:  7,
-	game.Rank8:  8,
-	game.Rank9:  9,
-	game.Rank10: 10,
-	game.RankJ:  11,
-	game.RankQ:  12,
-	game.RankK:  13,
-	game.RankA:  14,
-	game.Rank2:  15,
-}
-
-// isStraightFlush 检测是否为同花顺
-func isStraightFlush(cards game.Cards) bool {
-	if len(cards) != 5 {
+// isBomb 检查是否为炸弹（四张同点数的牌）
+func isBomb(cards game.Cards) bool {
+	if len(cards) != 4 {
 		return false
 	}
-	suit := cards[0].Suit
+	r := cards[0].Rank
 	for _, c := range cards[1:] {
-		if c.Suit != suit {
-			return false
-		}
-	}
-	ranks := make([]int, len(cards))
-	for i, c := range cards {
-		v, ok := guandanRankOrder[c.Rank]
-		if !ok {
-			return false
-		}
-		ranks[i] = v
-	}
-	sort.Ints(ranks)
-	for i := 1; i < len(ranks); i++ {
-		if ranks[i] != ranks[i-1]+1 {
+		if c.Rank != r {
 			return false
 		}
 	}
 	return true
-}
-
-// getBombBonus 根据出牌类型返回炸弹加成分数
-func getBombBonus(cards game.Cards) int64 {
-	if len(cards) == 4 {
-		// 4 王（四张鬼牌）
-		allJoker := true
-		for _, c := range cards {
-			if c.Suit != game.Joker {
-				allJoker = false
-				break
-			}
-		}
-		if allJoker {
-			return 4
-		}
-		// 4 炸（四张点数相同）
-		r := cards[0].Rank
-		same := true
-		for _, c := range cards[1:] {
-			if c.Rank != r {
-				same = false
-				break
-			}
-		}
-		if same {
-			return 1
-		}
-		return 0
-	}
-	if len(cards) == 5 {
-		// 同花顺
-		if isStraightFlush(cards) {
-			return 3
-		}
-		// 5 炸（五张点数相同）
-		r := cards[0].Rank
-		same := true
-		for _, c := range cards[1:] {
-			if c.Rank != r {
-				same = false
-				break
-			}
-		}
-		if same {
-			return 2
-		}
-	}
-	return 0
 }
 
 func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
@@ -217,10 +136,9 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 		e.playerCards[action.PlayerID] = newHand
 		sort.Sort(newHand)
 
-		// 炸弹加分
-		bonus := getBombBonus(cards)
-		if bonus > 0 {
-			e.bombBonus += bonus
+		// 炸弹加成
+		if isBomb(cards) {
+			e.bombMultiplier *= 2
 		}
 
 		if len(newHand) == 0 {
@@ -235,7 +153,7 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 				}
 			}
 			scores := map[string]int64{}
-			score := e.config.BaseScore + e.bombBonus
+			score := e.config.BaseScore * e.bombMultiplier
 			for _, w := range winners {
 				scores[w] = score
 			}
@@ -335,14 +253,8 @@ func (e *Engine) AntiGong() (bool, error) {
 	return false, errors.New("anti-gong not implemented")
 }
 
-// FengRenPei 返回红心2作为“逢人配”，可用于代替任意牌。
+// FengRenPei returns a card that can be used as the "FengRenPei" wildcard,
+// and a boolean indicating if such a card exists.
 func (e *Engine) FengRenPei() (card game.Card, has bool) {
-	for _, pid := range e.players {
-		for _, c := range e.playerCards[pid] {
-			if c.Suit == game.Heart && c.Rank == game.Rank2 {
-				return c, true
-			}
-		}
-	}
 	return game.Card{}, false
 }
