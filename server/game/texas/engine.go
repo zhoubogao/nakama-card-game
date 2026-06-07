@@ -3,6 +3,7 @@ package texas
 import (
 	"encoding/json"
 	"fmt"
+	"math/bits"
 	"math/rand"
 	"sort"
 
@@ -350,13 +351,13 @@ func (e *Engine) GetPublicState() json.RawMessage {
 		}
 	}
 	return jsonMarshal(map[string]interface{}{
-		"round":      string(e.round),
-		"pot":        e.pot,
-		"community":  e.community.Strings(),
-		"players":    ps,
-		"dealer":     e.players[e.dealerIdx].ID,
+		"round":       string(e.round),
+		"pot":         e.pot,
+		"community":   e.community.Strings(),
+		"players":     ps,
+		"dealer":      e.players[e.dealerIdx].ID,
 		"current_bet": e.currentBet,
-		"turn":       e.turn,
+		"turn":        e.turn,
 	})
 }
 
@@ -402,17 +403,290 @@ func buildDeck() game.Cards {
 	return d
 }
 
-// ─── 简化牌力评估 (不完整但可工作) ───
+// ─── 完整的 7 张牌牌力评估 ───
 
+// rankOrder 将 game.Rank 转换为标准的扑克排序值
+// 2->0,3->1, ..., A->12
+func rankOrder(r game.Rank) int {
+	return (int(r) + 1) % 13
+}
+
+// evalHand 评估 7 张牌 (2 手牌 + 5 公共牌) 组成的牌力，返回整数分数。
+// 分数编码：handRank*10000000000 + kicker1*100000000 + kicker2*1000000 + kicker3*10000 + kicker4*100 + kicker5
+// handRank: 9(皇家同花顺) 8(同花顺) 7(四条) 6(葫芦) 5(同花) 4(顺子) 3(三条) 2(两对) 1(一对) 0(高牌)
 func evalHand(cards game.Cards) int {
-	// 简化为: 对子>高牌, 统计 counting stats
-	h := make(map[game.Rank]int)
-	for _, c := range cards {
-		h[c.Rank]++
+	if len(cards) < 5 {
+		return 0
 	}
-	score := 0
-	for _, cnt := range h {
-		score += cnt * cnt * 10
+
+	// 统计
+	freq := [13]int{}
+	suitMask := [4]uint16{}
+
+	for _, c := range cards {
+		rk := rankOrder(c.Rank)
+		freq[rk]++
+		s := int(c.Suit) % 4
+		suitMask[s] |= 1 << rk
+	}
+
+	// ------------------- 同花顺 (含皇家同花顺) -------------------
+	var sfLow int = -1
+	for s := 0; s < 4; s++ {
+		if bits.OnesCount16(suitMask[s]) < 5 {
+			continue
+		}
+		mask := suitMask[s]
+		m2 := mask | (mask << 13)
+		// 从高到低检查，保证找到最高同花顺
+		for i := 12; i >= 0; i-- {
+			if (m2>>i)&0x1F == 0x1F {
+				// 根据牌型确定低牌位置，并转为正确的起点
+				low := i
+				// 正确处理 A2345 轮子: 若 i==12 且包含 A 与 2，则实际低牌 0
+				if i == 12 && (mask&(1<<0)) != 0 {
+					low = 0
+					// 确保确实五连 (A,2,3,4,5)
+					if ((mask>>12)&1) == 1 && ((mask>>0)&1) == 1 &&
+						((mask>>1)&1) == 1 && ((mask>>2)&1) == 1 && ((mask>>3)&1) == 1 {
+						// 确认轮子成立
+					} else {
+						continue
+					}
+				}
+				if low > sfLow {
+					sfLow = low
+				}
+				break
+			}
+		}
+	}
+	if sfLow >= 0 {
+		highRank := (sfLow + 4) % 13
+		if highRank == 12 {
+			// 皇家同花顺
+			return 9*10000000000 + 12*100000000
+		}
+		// 普通同花顺
+		return 8*10000000000 + highRank*100000000
+	}
+
+	// ------------------- 四条 -------------------
+	for rk := 12; rk >= 0; rk-- {
+		if freq[rk] == 4 {
+			k1 := rk
+			k2 := -1
+			// 找剩余最大单牌
+			for r := 12; r >= 0; r-- {
+				if r == rk {
+					continue
+				}
+				if freq[r] > 0 {
+					k2 = r
+					break
+				}
+			}
+			return 7*10000000000 + k1*100000000 + k2*1000000
+		}
+	}
+
+	// ------------------- 葫芦 -------------------
+	tripRank := -1
+	pairRank := -1
+	// 先找最高的三条
+	for rk := 12; rk >= 0; rk-- {
+		if freq[rk] >= 3 {
+			tripRank = rk
+			break
+		}
+	}
+	// 其次找最高的对子（不能与三条相同）
+	if tripRank >= 0 {
+		for rk := 12; rk >= 0; rk-- {
+			if rk == tripRank {
+				continue
+			}
+			if freq[rk] >= 2 {
+				pairRank = rk
+				break
+			}
+		}
+	}
+	if tripRank >= 0 && pairRank >= 0 {
+		return 6*10000000000 + tripRank*100000000 + pairRank*1000000
+	}
+
+	// ------------------- 同花 -------------------
+	for s := 0; s < 4; s++ {
+		if bits.OnesCount16(suitMask[s]) >= 5 {
+			// 收集该花色所有 rank，取最大的 5 张
+			mask := suitMask[s]
+			var ranks []int
+			for rk := 12; rk >= 0; rk-- {
+				if mask&(1<<rk) != 0 {
+					ranks = append(ranks, rk)
+				}
+			}
+			// 前5张
+			score := 5 * 10000000000
+			for i := 0; i < 5; i++ {
+				w := 1
+				switch i {
+				case 0:
+					w = 100000000
+				case 1:
+					w = 1000000
+				case 2:
+					w = 10000
+				case 3:
+					w = 100
+				case 4:
+					w = 1
+				}
+				score += ranks[i] * w
+			}
+			return score
+		}
+	}
+
+	// ------------------- 顺子 -------------------
+	globalMask := uint16(0)
+	for rk := 0; rk < 13; rk++ {
+		if freq[rk] > 0 {
+			globalMask |= 1 << rk
+		}
+	}
+	m2 := globalMask | (globalMask << 13)
+	straightLow := -1
+	// 从高到低
+	for i := 12; i >= 0; i-- {
+		if (m2>>i)&0x1F == 0x1F {
+			straightLow = i
+			// 轮子特殊处理
+			if i == 12 && (globalMask&(1<<0)) != 0 {
+				straightLow = 0 // 轮子低牌为 0
+			}
+			break
+		}
+	}
+	if straightLow >= 0 {
+		highRank := (straightLow + 4) % 13
+		return 4*10000000000 + highRank*100000000
+	}
+
+	// ------------------- 三条 -------------------
+	for rk := 12; rk >= 0; rk-- {
+		if freq[rk] == 3 {
+			// 剩余最高两张单牌 (kicker)
+			remain := []int{}
+			for r := 12; r >= 0; r-- {
+				if r == rk {
+					continue
+				}
+				for m := 0; m < freq[r] && len(remain) < 2; m++ {
+					remain = append(remain, r)
+				}
+				if len(remain) == 2 {
+					break
+				}
+			}
+			// 确保有2个(通常有)
+			score := 3 * 10000000000
+			score += rk * 100000000
+			if len(remain) > 0 {
+				score += remain[0] * 1000000
+			}
+			if len(remain) > 1 {
+				score += remain[1] * 10000
+			}
+			return score
+		}
+	}
+
+	// ------------------- 两对 -------------------
+	firstPair := -1
+	secondPair := -1
+	for rk := 12; rk >= 0; rk-- {
+		if freq[rk] >= 2 {
+			if firstPair == -1 {
+				firstPair = rk
+			} else if secondPair == -1 {
+				secondPair = rk
+				break
+			}
+		}
+	}
+	if firstPair >= 0 && secondPair >= 0 {
+		// 找踢脚(除两对之外最大单牌)
+		kicker := -1
+		for rk := 12; rk >= 0; rk-- {
+			if rk == firstPair || rk == secondPair {
+				continue
+			}
+			if freq[rk] > 0 {
+				kicker = rk
+				break
+			}
+		}
+		score := 2 * 10000000000
+		score += firstPair * 100000000
+		score += secondPair * 1000000
+		if kicker >= 0 {
+			score += kicker * 10000
+		}
+		return score
+	}
+
+	// ------------------- 一对 -------------------
+	for rk := 12; rk >= 0; rk-- {
+		if freq[rk] == 2 {
+			// 剩余三张最大单牌
+			remain := []int{}
+			for r := 12; r >= 0; r-- {
+				if r == rk {
+					continue
+				}
+				for m := 0; m < freq[r] && len(remain) < 3; m++ {
+					remain = append(remain, r)
+				}
+				if len(remain) == 3 {
+					break
+				}
+			}
+			score := 1 * 10000000000
+			score += rk * 100000000
+			if len(remain) > 0 {
+				score += remain[0] * 1000000
+			}
+			if len(remain) > 1 {
+				score += remain[1] * 10000
+			}
+			if len(remain) > 2 {
+				score += remain[2] * 100
+			}
+			return score
+		}
+	}
+
+	// ------------------- 高牌 -------------------
+	var high []int
+	for rk := 12; rk >= 0; rk-- {
+		if freq[rk] > 0 {
+			high = append(high, rk)
+		}
+		if len(high) == 5 {
+			break
+		}
+	}
+	score := 0 * 10000000000
+	w := 100000000
+	for _, rk := range high {
+		score += rk * w
+		if w > 1 {
+			w /= 100 // 注意最后 w = 100 之后变成 1，但高位需要保持顺序
+		} else {
+			w = 1
+		}
 	}
 	return score
 }
