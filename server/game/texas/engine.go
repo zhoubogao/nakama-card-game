@@ -403,286 +403,235 @@ func buildDeck() game.Cards {
 	return d
 }
 
-// ─── 完整的 7 张牌牌力评估 (修正顺子/同花顺排名) ───
-
 // rankOrder 将 game.Rank 转换为标准的扑克排序值
 // 2->0,3->1, ..., A->12
 func rankOrder(r game.Rank) int {
 	return (int(r) + 1) % 13
 }
 
-// evalHand 评估 7 张牌 (2 手牌 + 5 公共牌) 组成的牌力，返回整数分数。
-// 分数编码：handRank*10000000000 + kicker1*100000000 + kicker2*1000000 + kicker3*10000 + kicker4*100 + kicker5
-// handRank: 9(皇家同花顺) 8(同花顺) 7(四条) 6(葫芦) 5(同花) 4(顺子) 3(三条) 2(两对) 1(一对) 0(高牌)
+// evalHand 评估最多7张牌（2手牌+5公共牌）组成的最佳5张牌组合，
+// 遍历所有 C(7,5)=21 种组合，取最优得分。
+// 牌型等级：9 皇家同花顺 > 8 同花顺 > 7 四条 > 6 葫芦 > 5 同花 > 4 顺子 > 3 三条 > 2 两对 > 1 一对 > 0 高牌
 func evalHand(cards game.Cards) int {
 	if len(cards) < 5 {
 		return 0
 	}
-
-	freq := [13]int{}
-	suitMask := [4]uint16{}
-
-	for _, c := range cards {
-		rk := rankOrder(c.Rank)
-		freq[rk]++
-		s := int(c.Suit) % 4
-		suitMask[s] |= 1 << rk
-	}
-
-	// ------------------- 同花顺 (含皇家同花顺) -------------------
-	// 寻找最高排名（按最高牌比较）的同花顺
-	bestSFHigh := -1  // 最高牌的 rankOrder
-	for s := 0; s < 4; s++ {
-		mask := suitMask[s]
-		if bits.OnesCount16(mask) < 5 {
-			continue
-		}
-		m2 := mask | (mask << 13)
-		// 普通顺子
-		for i := 12; i >= 0; i-- {
-			if ((m2 >> i) & 0x1F) == 0x1F {
-				high := i + 4
-				if high > 12 {
-					high -= 13 // 不应发生
+	best := 0
+	n := len(cards)
+	for a := 0; a < n; a++ {
+		for b := a + 1; b < n; b++ {
+			for c := b + 1; c < n; c++ {
+				for d := c + 1; d < n; d++ {
+					for e := d + 1; e < n; e++ {
+						comb := game.Cards{cards[a], cards[b], cards[c], cards[d], cards[e]}
+						s := score5(comb)
+						if s > best {
+							best = s
+						}
+					}
 				}
-				if high > bestSFHigh {
-					bestSFHigh = high
-				}
-				break // 该花色只需检查第一个（最高）顺子
-			}
-		}
-		// 轮子 A-2-3-4-5
-		if (mask&(1<<12)) != 0 && (mask&(1<<0)) != 0 &&
-			(mask&(1<<1)) != 0 && (mask&(1<<2)) != 0 && (mask&(1<<3)) != 0 {
-			if 3 > bestSFHigh {
-				bestSFHigh = 3
 			}
 		}
 	}
-	if bestSFHigh >= 0 {
-		if bestSFHigh == 12 {
-			// 皇家同花顺
-			return 9*10000000000 + 12*100000000
+	return best
+}
+
+// score5 计算5张牌的得分，使用紧凑编码：
+// rank(4 bits)<<20 | kicker1(4 bits)<<16 | kicker2<<12 | kicker3<<8 | kicker4<<4 | kicker5
+// 踢脚按比较重要性降序排列，空缺位填 0。
+func score5(cards game.Cards) int {
+	// 只接受5张牌
+	r := make([]int, 5)
+	suit := cards[0].Suit
+	flush := true
+	for i, c := range cards {
+		r[i] = rankOrder(c.Rank)
+		if c.Suit != suit {
+			flush = false
 		}
-		// 普通同花顺
-		return 8*10000000000 + bestSFHigh*100000000
+	}
+	sort.Ints(r)
+
+	// 频率
+	var freq [13]int
+	for _, v := range r {
+		freq[v]++
 	}
 
-	// ------------------- 四条 -------------------
-	for rk := 12; rk >= 0; rk-- {
-		if freq[rk] == 4 {
-			k1 := rk
-			k2 := -1
-			for r := 12; r >= 0; r-- {
-				if r == rk {
-					continue
-				}
-				if freq[r] > 0 {
-					k2 = r
-					break
-				}
-			}
-			return 7*10000000000 + k1*100000000 + k2*1000000
-		}
+	// 检测顺子（含轮子A2345）
+	straight := false
+	highStraight := 0
+	if r[4]-r[0] == 4 {
+		straight = true
+		highStraight = r[4]
+	} else if r[0] == 0 && r[1] == 1 && r[2] == 2 && r[3] == 3 && r[4] == 12 {
+		straight = true
+		highStraight = 3 // 5 -> rankOrder 3
 	}
 
-	// ------------------- 葫芦 -------------------
-	tripRank := -1
-	pairRank := -1
-	for rk := 12; rk >= 0; rk-- {
-		if freq[rk] >= 3 {
-			tripRank = rk
-			break
-		}
-	}
-	if tripRank >= 0 {
-		for rk := 12; rk >= 0; rk-- {
-			if rk == tripRank {
-				continue
-			}
-			if freq[rk] >= 2 {
-				pairRank = rk
-				break
-			}
-		}
-	}
-	if tripRank >= 0 && pairRank >= 0 {
-		return 6*10000000000 + tripRank*100000000 + pairRank*1000000
-	}
+	var rank int
+	var kicks [5]int
 
-	// ------------------- 同花 -------------------
-	for s := 0; s < 4; s++ {
-		if bits.OnesCount16(suitMask[s]) >= 5 {
-			mask := suitMask[s]
-			var ranks []int
-			for rk := 12; rk >= 0; rk-- {
-				if mask&(1<<rk) != 0 {
-					ranks = append(ranks, rk)
-				}
-			}
-			score := 5 * 10000000000
-			for i := 0; i < 5; i++ {
-				w := 1
-				switch i {
-				case 0:
-					w = 100000000
-				case 1:
-					w = 1000000
-				case 2:
-					w = 10000
-				case 3:
-					w = 100
-				case 4:
-					w = 1
-				}
-				score += ranks[i] * w
-			}
-			return score
-		}
-	}
-
-	// ------------------- 顺子 -------------------
-	globalMask := uint16(0)
-	for rk := 0; rk < 13; rk++ {
-		if freq[rk] > 0 {
-			globalMask |= 1 << rk
-		}
-	}
-	m2 := globalMask | (globalMask << 13)
-	bestStraightHigh := -1
-	for i := 12; i >= 0; i-- {
-		if ((m2 >> i) & 0x1F) == 0x1F {
-			high := i + 4
-			if high > 12 {
-				high -= 13
-			}
-			if high > bestStraightHigh {
-				bestStraightHigh = high
-			}
-			break
-		}
-	}
-	// 轮子
-	if (globalMask&(1<<12)) != 0 && (globalMask&(1<<0)) != 0 &&
-		(globalMask&(1<<1)) != 0 && (globalMask&(1<<2)) != 0 && (globalMask&(1<<3)) != 0 {
-		if 3 > bestStraightHigh {
-			bestStraightHigh = 3
-		}
-	}
-	if bestStraightHigh >= 0 {
-		return 4*10000000000 + bestStraightHigh*100000000
-	}
-
-	// ------------------- 三条 -------------------
-	for rk := 12; rk >= 0; rk-- {
-		if freq[rk] == 3 {
-			remain := []int{}
-			for r := 12; r >= 0; r-- {
-				if r == rk {
-					continue
-				}
-				for m := 0; m < freq[r] && len(remain) < 2; m++ {
-					remain = append(remain, r)
-				}
-				if len(remain) == 2 {
-					break
-				}
-			}
-			score := 3 * 10000000000
-			score += rk * 100000000
-			if len(remain) > 0 {
-				score += remain[0] * 1000000
-			}
-			if len(remain) > 1 {
-				score += remain[1] * 10000
-			}
-			return score
-		}
-	}
-
-	// ------------------- 两对 -------------------
-	firstPair := -1
-	secondPair := -1
-	for rk := 12; rk >= 0; rk-- {
-		if freq[rk] >= 2 {
-			if firstPair == -1 {
-				firstPair = rk
-			} else if secondPair == -1 {
-				secondPair = rk
-				break
-			}
-		}
-	}
-	if firstPair >= 0 && secondPair >= 0 {
-		kicker := -1
-		for rk := 12; rk >= 0; rk-- {
-			if rk == firstPair || rk == secondPair {
-				continue
-			}
-			if freq[rk] > 0 {
-				kicker = rk
-				break
-			}
-		}
-		score := 2 * 10000000000
-		score += firstPair * 100000000
-		score += secondPair * 1000000
-		if kicker >= 0 {
-			score += kicker * 10000
-		}
-		return score
-	}
-
-	// ------------------- 一对 -------------------
-	for rk := 12; rk >= 0; rk-- {
-		if freq[rk] == 2 {
-			remain := []int{}
-			for r := 12; r >= 0; r-- {
-				if r == rk {
-					continue
-				}
-				for m := 0; m < freq[r] && len(remain) < 3; m++ {
-					remain = append(remain, r)
-				}
-				if len(remain) == 3 {
-					break
-				}
-			}
-			score := 1 * 10000000000
-			score += rk * 100000000
-			if len(remain) > 0 {
-				score += remain[0] * 1000000
-			}
-			if len(remain) > 1 {
-				score += remain[1] * 10000
-			}
-			if len(remain) > 2 {
-				score += remain[2] * 100
-			}
-			return score
-		}
-	}
-
-	// ------------------- 高牌 -------------------
-	var high []int
-	for rk := 12; rk >= 0; rk-- {
-		if freq[rk] > 0 {
-			high = append(high, rk)
-		}
-		if len(high) == 5 {
-			break
-		}
-	}
-	score := 0 * 10000000000
-	w := 100000000
-	for _, rk := range high {
-		score += rk * w
-		if w > 1 {
-			w /= 100
+	// 同花顺
+	if straight && flush {
+		// 皇家同花顺：10~A 同花
+		if r[0] == 8 && r[4] == 12 {
+			rank = 9
 		} else {
-			w = 1
+			rank = 8
+		}
+		kicks[0] = highStraight
+	} else {
+		// 四条
+		var quad int = -1
+		for k := 12; k >= 0; k-- {
+			if freq[k] == 4 {
+				quad = k
+				break
+			}
+		}
+		if quad >= 0 {
+			single := -1
+			for _, v := range r {
+				if v != quad {
+					single = v
+					break
+				}
+			}
+			rank = 7
+			kicks[0] = quad
+			kicks[1] = single
+		} else {
+			// 葫芦
+			var trip int = -1
+			var pair int = -1
+			for k := 12; k >= 0; k-- {
+				if freq[k] >= 3 && trip == -1 {
+					trip = k
+				} else if freq[k] >= 2 && pair == -1 {
+					pair = k
+				}
+			}
+			if trip >= 0 && pair >= 0 {
+				rank = 6
+				kicks[0] = trip
+				kicks[1] = pair
+			} else if flush {
+				rank = 5
+				idx := 0
+				for k := 12; k >= 0 && idx < 5; k-- {
+					if freq[k] > 0 {
+						for c := 0; c < freq[k] && idx < 5; c++ {
+							kicks[idx] = k
+							idx++
+						}
+					}
+				}
+			} else if straight {
+				rank = 4
+				kicks[0] = highStraight
+			} else {
+				// 三条
+				var trip int = -1
+				for k := 12; k >= 0; k-- {
+					if freq[k] == 3 {
+						trip = k
+						break
+					}
+				}
+				if trip >= 0 {
+					var rem []int
+					for k := 12; k >= 0 && len(rem) < 2; k-- {
+						if k != trip && freq[k] > 0 {
+							for i := 0; i < freq[k] && len(rem) < 2; i++ {
+								rem = append(rem, k)
+							}
+						}
+					}
+					rank = 3
+					kicks[0] = trip
+					if len(rem) > 0 {
+						kicks[1] = rem[0]
+					}
+					if len(rem) > 1 {
+						kicks[2] = rem[1]
+					}
+				} else {
+					// 两对
+					first := -1
+					second := -1
+					for k := 12; k >= 0; k-- {
+						if freq[k] >= 2 {
+							if first == -1 {
+								first = k
+							} else if second == -1 {
+								second = k
+								break
+							}
+						}
+					}
+					if first >= 0 && second >= 0 {
+						kicker := -1
+						for k := 12; k >= 0; k-- {
+							if k != first && k != second && freq[k] > 0 {
+								kicker = k
+								break
+							}
+						}
+						rank = 2
+						kicks[0] = first
+						kicks[1] = second
+						if kicker >= 0 {
+							kicks[2] = kicker
+						}
+					} else {
+						// 一对
+						var pair int = -1
+						for k := 12; k >= 0; k-- {
+							if freq[k] == 2 {
+								pair = k
+								break
+							}
+						}
+						if pair >= 0 {
+							var rem []int
+							for k := 12; k >= 0 && len(rem) < 3; k-- {
+								if k != pair && freq[k] > 0 {
+									for i := 0; i < freq[k] && len(rem) < 3; i++ {
+										rem = append(rem, k)
+									}
+								}
+							}
+							rank = 1
+							kicks[0] = pair
+							if len(rem) > 0 {
+								kicks[1] = rem[0]
+							}
+							if len(rem) > 1 {
+								kicks[2] = rem[1]
+							}
+							if len(rem) > 2 {
+								kicks[3] = rem[2]
+							}
+						} else {
+							// 高牌
+							rank = 0
+							idx := 0
+							for k := 12; k >= 0 && idx < 5; k-- {
+								if freq[k] > 0 {
+									kicks[idx] = k
+									idx++
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	}
+
+	// 编码：4 bits per component
+	score := (rank << 20) | (kicks[0] << 16) | (kicks[1] << 12) | (kicks[2] << 8) | (kicks[3] << 4) | kicks[4]
 	return score
 }
 
