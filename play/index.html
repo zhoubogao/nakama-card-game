@@ -1,78 +1,127 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
 <title>🃏 棋牌大厅 - 试玩</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:#0a2a1a;color:#fff;font-family:Arial;overflow-x:hidden}
-#app{max-width:800px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow-x:hidden;min-height:100vh}
+#app{max-width:960px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
 
-/* 顶栏 */
-#header{background:#0d3d22;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
-#header h1{font-size:22px;color:#ffd700}
-#status{font-size:11px;color:#81c784}
+/* Header */
+#header{background:#0d3d22;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10;flex-wrap:wrap}
+#header h1{font-size:20px;color:#ffd700;margin:0}
+#status{font-size:12px;color:#81c784}
+#gold{font-size:14px;color:#ffab40;display:flex;align-items:center;gap:4px}
+#gold::before{content:'💰';font-size:18px}
 
-/* 大厅 */
-#lobby{flex:1;display:flex;flex-direction:column;align-items:center;padding:30px 10px}
-#lobby h2{font-size:18px;color:#ffd740;margin-bottom:16px}
-.games{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-.game-card{background:#1b5e20;border:2px solid #4caf50;border-radius:12px;padding:20px 16px;width:150px;text-align:center;cursor:pointer;transition:.2s}
+/* Lobby */
+#lobby{flex:1;display:flex;flex-direction:column;align-items:center;padding:24px 12px}
+#lobby h2{font-size:20px;color:#ffd740;margin-bottom:12px}
+.games{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-bottom:24px}
+.game-card{background:#1b5e20;border:2px solid #4caf50;border-radius:12px;padding:20px 14px;width:140px;text-align:center;cursor:pointer;transition:.2s}
 .game-card:hover{background:#2e7d32;border-color:#81c784;transform:translateY(-4px)}
 .game-card .icon{font-size:36px}
 .game-card .name{font-size:16px;font-weight:bold;margin:6px 0}
 .game-card .info{font-size:11px;color:#a5d6a7}
-.mode-switch{margin:20px 0;display:flex;gap:8px}
-.mode-switch button{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:14px}
+.mode-switch{margin:12px 0 20px;display:flex;gap:8px}
+.mode-switch button{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:bold}
 .mode-switch .active{background:#ffd740;color:#000}
 .mode-switch button:not(.active){background:#333;color:#fff}
+.leaderboard{width:100%;max-width:500px;background:#0d3d22;border-radius:12px;padding:16px;margin-top:8px}
+.leaderboard h3{color:#ffd740;font-size:16px;margin-bottom:10px}
+.leaderboard table{width:100%;border-collapse:collapse;font-size:13px}
+.leaderboard td,.leaderboard th{padding:6px 4px;text-align:center;border-bottom:1px solid #2e7d32}
+.leaderboard th{color:#a5d6a7}
+.leaderboard .game-type{text-align:left;padding-left:8px}
 
-/* 牌桌 */
-#table{flex:1;display:none;position:relative;background:radial-gradient(ellipse at center,#0d5e2e,#0a2a1a);min-height:500px}
-#table-top{display:flex;justify-content:space-between;padding:8px 12px;background:#0d3d22}
-#table-top button{background:#c62828;color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-size:13px}
+/* Table area */
+#table{flex:1;display:none;position:relative;background:radial-gradient(ellipse at center,#0d5e2e,#0a2a1a);min-height:500px;overflow:hidden}
+#table-top{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#0d3d22;z-index:2}
+#table-top button{background:#c62828;color:#fff;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:13px}
+#match-info{font-size:14px;color:#ffcc80}
+.game-table{display:none;position:relative;flex-direction:column;height:100%}
+.game-table.active{display:flex}
 
-/* 对手区 */
+/* Doudizhu */
+#ddz-table{position:relative;width:100%;height:100%}
 .opp-area{position:absolute;text-align:center}
 .opp-area .name{font-size:13px;color:#c8e6c9}
 .opp-area .remain{font-size:11px;color:#81c784}
-.opp-area .played{font-size:14px;color:#ffcc80;margin-top:4px;min-height:20px}
-#opp1{top:20px;left:30px}
-#opp2{top:20px;right:30px}
-
-/* 中央区 */
+.opp-area .played{font-size:14px;color:#ffcc80;margin-top:4px;min-height:20px;transition:.2s}
+#opp1{top:20px;left:30px}#opp2{top:20px;right:30px}
 #center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
-#bottom-cards{font-size:18px;color:#ffd740}
+#bottom-cards{font-size:18px;color:#ffd740;transition:.3s}
+#bottom-cards.flipping{animation:flip 0.8s ease-in-out}
+@keyframes flip{0%{transform:rotateY(0)}50%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}
 #last-play-info{font-size:14px;color:#ffcc80;margin-top:8px}
 #phase-msg{font-size:16px;color:#fff;margin-top:6px}
-
-/* 手牌 */
-#my-hand{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);display:flex;gap:1px;flex-wrap:nowrap}
-.hand-card{width:52px;height:76px;background:#fff;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition:.15s;border:2px solid #ddd;flex-shrink:0}
+#my-hand{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);display:flex;gap:1px;flex-wrap:nowrap;touch-action:manipulation}
+.hand-card{width:46px;height:68px;background:#fff;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition:.15s;border:2px solid #ddd;flex-shrink:0}
 .hand-card:hover{transform:translateY(-6px)}
-.hand-card.sel{transform:translateY(-20px);border-color:#ffd740!important;box-shadow:0 4px 12px rgba(255,215,0,.5)}
-.hand-card.red{color:#d32f2f}
-.hand-card.black{color:#212121}
-.hand-card.joker{background:#fff9c4}
-
-/* 按钮 */
-#actions{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
-.act-btn{padding:10px 22px;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;transition:.2s}
+.hand-card.sel{transform:translateY(-20px);border-color:#ffd740;box-shadow:0 4px 12px rgba(255,215,0,.5)}
+.hand-card.red{color:#d32f2f}.hand-card.black{color:#212121}.hand-card.joker{background:#fff9c4}
+#actions{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:5}
+.act-btn{padding:10px 22px;border:none;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;transition:.2s;touch-action:manipulation}
 #play-btn{background:#4caf50;color:#fff}#play-btn:hover{background:#66bb6a}
 #pass-btn{background:#ef5350;color:#fff}#pass-btn:hover{background:#f44336}
 .bid-btn{background:#ff9800;color:#fff;padding:8px 14px;border:none;border-radius:6px;cursor:pointer;margin:0 4px;font-size:14px}
 
-/* 结果 */
-#result-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.8);z-index:100;justify-content:center;align-items:center}
-#result-box{background:#1a237e;padding:40px;border-radius:16px;text-align:center}
-#result-box h2{font-size:36px;margin-bottom:10px}
-#result-box p{font-size:16px;color:#bdbdbd;margin-bottom:20px}
-#result-box button{padding:12px 32px;font-size:18px;background:#ffd740;border:none;border-radius:8px;cursor:pointer}
+/* Texas */
+#texas-table{flex-direction:column;align-items:center;justify-content:space-between;padding:20px}
+.texas-community{display:flex;gap:8px;margin:12px 0}
+.texas-community .card-slot{width:50px;height:70px;border-radius:6px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;transition:.3s}
+.texas-community .card-slot.revealed{background:#fff;color:#212121;font-weight:bold}
+.pot-area{font-size:16px;margin:8px 0;color:#ffd740}
+.texas-players{display:flex;justify-content:space-around;width:100%;margin:10px 0}
+.texas-player{text-align:center;min-width:80px}
+.texas-player .name{font-size:13px;color:#c8e6c9}
+.texas-player .chips{font-size:12px;color:#81c784}
+.texas-player .hole{display:flex;gap:4px;justify-content:center;margin:4px 0}
+.texas-player .hole div{width:36px;height:48px;border-radius:4px;background:#fff;color:#212121;font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:14px}
+.texas-player .hole div.hidden{background:#aaa;color:#fff}
+.texas-player .status{font-size:11px;color:#ffcc80}
+.texas-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+.texas-info{color:#c8e6c9;font-size:13px;text-align:center;min-height:20px}
+
+/* Zhaijinhua */
+#zjh-table{flex-direction:column;align-items:center;justify-content:space-between;padding:20px}
+.zjh-players{display:flex;justify-content:space-around;width:100%;margin:15px 0;flex-wrap:wrap}
+.zjh-player{text-align:center;min-width:80px;margin:4px}
+.zjh-player .name{font-size:13px;color:#c8e6c9}
+.zjh-player .cards{display:flex;gap:4px;justify-content:center;margin:4px 0}
+.zjh-player .cards div{width:40px;height:52px;border-radius:4px;background:#fff;color:#212121;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px}
+.zjh-player .cards div.hidden{background:#aaa;color:#fff}
+.zjh-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+.zjh-controls button{padding:8px 14px;border:none;border-radius:6px;cursor:pointer;font-weight:bold;touch-action:manipulation}
+.zjh-info{color:#c8e6c9;font-size:13px;text-align:center}
+
+/* Result */
+#result-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);z-index:100;justify-content:center;align-items:center;flex-direction:column}
+#result-box{background:#1a237e;padding:30px;border-radius:16px;text-align:center;max-width:300px}
+#result-box h2{font-size:30px;margin-bottom:10px}
+#result-box p{font-size:14px;color:#bdbdbd;margin-bottom:16px}
+#result-box button{padding:10px 28px;font-size:16px;background:#ffd740;border:none;border-radius:8px;cursor:pointer}
+
+/* Confetti */
+.confetti-wrapper{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:200;overflow:hidden}
+.confetti-piece{position:absolute;width:10px;height:10px;animation:confetti-fall linear forwards;border-radius:2px}
+@keyframes confetti-fall{0%{transform:translateY(0) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+@media(max-width:600px){
+  .hand-card{width:38px;height:56px;font-size:12px}
+  .game-card{width:110px;padding:12px 8px}
+}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="header"><h1>🃏 棋牌大厅</h1><span id="status">🎮 单人模式</span></div>
+  <div id="header">
+    <h1>🃏 棋牌大厅</h1>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span id="gold">1000</span>
+      <span id="status">🎮 单人模式</span>
+    </div>
+  </div>
   <div id="lobby">
     <h2>选择游戏</h2>
     <div class="mode-switch">
@@ -80,28 +129,78 @@ body{background:#0a2a1a;color:#fff;font-family:Arial;overflow-x:hidden}
       <button id="mode-online" onclick="setMode('online')">🌐 联网 (Nakama)</button>
     </div>
     <div class="games">
-      <div class="game-card" onclick="startGame('doudizhu')"><div class="icon">🃏</div><div class="name">斗地主</div><div class="info">3人对战</div></div>
-      <div class="game-card" onclick="startGame('texas')"><div class="icon">♠️</div><div class="name">德州扑克</div><div class="info">2-9人</div></div>
-      <div class="game-card" onclick="startGame('zhaijinhua')"><div class="icon">🎭</div><div class="name">扎金花</div><div class="info">2-6人</div></div>
+      <div class="game-card" onclick="startDoudizhuGame()"><div class="icon">🃏</div><div class="name">斗地主</div><div class="info">3人对战</div></div>
+      <div class="game-card" onclick="startTexasGame()"><div class="icon">♠️</div><div class="name">德州扑克</div><div class="info">2-9人</div></div>
+      <div class="game-card" onclick="startZhaijinhuaGame()"><div class="icon">🎭</div><div class="name">扎金花</div><div class="info">2-6人</div></div>
     </div>
+    <div class="leaderboard" id="leaderboard"></div>
   </div>
   <div id="table">
     <div id="table-top"><button onclick="backToLobby()">← 离开</button><span id="match-info"></span></div>
-    <div id="opp1" class="opp-area"><div class="name">🤖 AI 玩家2</div><div class="remain" id="r1"></div><div class="played" id="p1"></div></div>
-    <div id="opp2" class="opp-area"><div class="name">🤖 AI 玩家3</div><div class="remain" id="r2"></div><div class="played" id="p2"></div></div>
-    <div id="center"><div id="bottom-cards"></div><div id="last-play-info"></div><div id="phase-msg"></div></div>
-    <div id="my-hand"></div>
-    <div id="actions"></div>
+    <div id="ddz-table" class="game-table">
+      <div id="opp1" class="opp-area"><div class="name">🤖 AI2</div><div class="remain" id="r1"></div><div class="played" id="p1"></div></div>
+      <div id="opp2" class="opp-area"><div class="name">🤖 AI3</div><div class="remain" id="r2"></div><div class="played" id="p2"></div></div>
+      <div id="center"><div id="bottom-cards"></div><div id="last-play-info"></div><div id="phase-msg"></div></div>
+      <div id="my-hand"></div>
+      <div id="actions"></div>
+    </div>
+    <div id="texas-table" class="game-table">
+      <div class="texas-community" id="texas-community"></div>
+      <div class="pot-area">底池 <span id="texas-pot">0</span></div>
+      <div class="texas-players" id="texas-players"></div>
+      <div class="texas-controls" id="texas-controls"></div>
+      <div class="texas-info" id="texas-info"></div>
+    </div>
+    <div id="zjh-table" class="game-table">
+      <div class="zjh-players" id="zjh-players"></div>
+      <div class="zjh-controls" id="zjh-controls"></div>
+      <div class="zjh-info" id="zjh-info"></div>
+    </div>
   </div>
 </div>
 <div id="result-overlay"><div id="result-box"><h2 id="result-title"></h2><p id="result-score"></p><button onclick="backToLobby()">返回大厅</button></div></div>
 
 <script>
-// ═══ 斗地主引擎 (精简内嵌版) ═══
+// ═══ GLOBAL ═══
+let mode='solo';
+let gold=parseInt(localStorage.getItem('gold')||'1000');
+let currentGame='';
+function updateGold(amount){gold+=amount;if(gold<0)gold=0;localStorage.setItem('gold',gold);document.getElementById('gold').textContent=gold;}
+function setMode(m){mode=m;document.getElementById('mode-solo').className=(m==='solo'?'active':'');document.getElementById('mode-online').className=(m==='online'?'active':'');document.getElementById('status').textContent=m==='solo'?'🎮 单人模式':'🌐 联网模式';}
+document.getElementById('gold').textContent = gold;
+
+// ═══ LEADERBOARD ═══
+function loadStats(){
+  let s=localStorage.getItem('gamelogs');
+  if(!s){return {doudizhu:{wins:0,losses:0},texas:{wins:0,losses:0},zhaijinhua:{wins:0,losses:0}};}
+  try{return JSON.parse(s);}catch(e){return {};}
+}
+function recordResult(game,win){
+  let stats=loadStats();
+  if(!stats[game])stats[game]={wins:0,losses:0};
+  if(win)stats[game].wins++;else stats[game].losses++;
+  localStorage.setItem('gamelogs',JSON.stringify(stats));
+  renderLeaderboard();
+}
+function renderLeaderboard(){
+  let stats=loadStats();
+  let html='<h3>🏆 排行榜</h3><table><tr><th>游戏</th><th>胜</th><th>负</th><th>胜率</th></tr>';
+  ['斗地主','德州扑克','扎金花'].forEach((name,i)=>{
+    let key=['doudizhu','texas','zhaijinhua'][i];
+    let s=stats[key]||{wins:0,losses:0};
+    let total=s.wins+s.losses||0;
+    let rate=total?((s.wins/total)*100).toFixed(1)+'%':'0%';
+    html+=`<tr><td class="game-type">${name}</td><td>${s.wins}</td><td>${s.losses||0}</td><td>${rate}</td></tr>`;
+  });
+  html+='</table>';
+  document.getElementById('leaderboard').innerHTML=html;
+}
+renderLeaderboard();
+
+// ═══ DOUDIZHU ═══
 const R={R3:3,R4:4,R5:5,R6:6,R7:7,R8:8,R9:9,R10:10,RJ:11,RQ:12,RK:13,RA:14,R2:15,SJ:16,BJ:17};
 const HT={INVALID:0,SINGLE:1,PAIR:2,TRIPLE:3,TRIPLE1:4,TRIPLE2:5,STRAIGHT:6,CONSEC:7,AIRPLANE:8,BOMB:10,ROCKET:11};
 const PH={WAITING:'waiting',DEALING:'dealing',BIDDING:'bidding',PLAYING:'playing',RESULT:'result'};
-
 function cardStr(c){if(c.r===R.SJ)return'SJ';if(c.r===R.BJ)return'BJ';const s=['S','H','D','C'][c.s];let rs;const r=c.r;if(r<=9)rs=String(r);else if(r===10)rs='10';else if(r===11)rs='J';else if(r===12)rs='Q';else if(r===13)rs='K';else if(r===14)rs='A';else if(r===15)rs='2';else rs='?';return s+rs;}
 function parseCard(s){if(s==='SJ')return{s:4,r:R.SJ};if(s==='BJ')return{s:4,r:R.BJ};const suits={S:0,H:1,D:2,C:3};const ranks={3:R.R3,4:R.R4,5:R.R5,6:R.R6,7:R.R7,8:R.R8,9:R.R9,10:R.R10,J:R.RJ,Q:R.RQ,K:R.RK,A:R.RA,'2':R.R2};return{s:suits[s[0]],r:ranks[s.slice(1)]};}
 function buildDeck(){const d=[];for(let s=0;s<4;s++)for(let r=R.R3;r<=R.R2;r++)d.push({s,r});d.push({s:4,r:R.SJ});d.push({s:4,r:R.BJ});return d;}
@@ -120,26 +219,21 @@ function isStraight(cards){const n=cards.length;if(n<5)return false;const h=hist
 function maxRank(cards){let m=0;for(const c of cards)if(c.r>m)m=c.r;return m;}
 function canBeat(a,at,b,bt){if(at===HT.ROCKET)return true;if(bt===HT.ROCKET)return false;if(at===HT.BOMB&&bt!==HT.BOMB)return true;if(at===HT.BOMB&&bt===HT.BOMB)return maxRank(a)>maxRank(b);if(at!==bt||a.length!==b.length)return false;return maxRank(a)>maxRank(b);}
 function handTypeStr(t){return['invalid','single','pair','triple','triple+1','triple+2','straight','consec','air','air+wings','bomb','rocket'][t]||'?';}
-
-// ═══ AI ═══
 function aiBid(hand){const h=hist(hand);let s=0;for(const k in h)if(h[k]===4)s+=3;if((h[R.SJ]||0)+(h[R.BJ]||0)===2)s+=4;if((h[R.R2]||0)>=2)s+=1;if((h[R.RA]||0)>=2)s+=1;return s>=4?3:s>=2?2:s>=1?1:0;}
 function pickRank(hand,rank,n){const r=[];for(const c of hand)if(c.r===rank&&r.length<n)r.push(c);return r;}
 function aiLead(hand){const h=hist(hand);const n=hand.length;if(n===1)return[hand[0]];for(const r in h)if(h[r]>=3)return pickRank(hand,Number(r),3);for(const r in h)if(h[r]>=2)return pickRank(hand,Number(r),2);return[hand[0]];}
 function aiBeat(hand,last){const h=hist(hand);if(last.t===HT.SINGLE||last.t===HT.PAIR||last.t===HT.TRIPLE){const need=last.t===HT.SINGLE?1:last.t===HT.PAIR?2:3;for(const r in h)if(h[r]>=need&&Number(r)>last.cards[0].r)return pickRank(hand,Number(r),need);for(const r in h)if(h[r]===4)return pickRank(hand,Number(r),4);if((h[R.SJ]||0)+(h[R.BJ]||0)===2)return hand.filter(c=>c.r===R.SJ||c.r===R.BJ);}
   return [];}
 
-// ═══ 游戏状态 ═══
-let engine, mode='solo', myId='me', aiIds=['ai1','ai2'];
-
+let engine, myHand=[], selected=[];
+const myId='me', aiIds=['ai1','ai2'];
 function initEngine(){return{players:[myId,...aiIds],hands:{},deck:[],bottom:[],landlord:'',turn:'',lastPlay:null,lastPlayer:'',passCount:0,phase:PH.WAITING,baseScore:1,scores:{},bids:{},currentBid:0,bidWinner:'',seenBids:0};}
-
 function dealCards(e){
   e.deck=buildDeck();shuffle(e.deck);e.hands={};for(const p of e.players)e.hands[p]=[];
   for(let i=0;i<17;i++){e.hands[e.players[0]].push(e.deck[i]);e.hands[e.players[1]].push(e.deck[17+i]);e.hands[e.players[2]].push(e.deck[34+i]);}
   e.bottom=e.deck.slice(51);for(const p of e.players)e.hands[p].sort((a,b)=>a.r-b.r);
   e.turn=e.players[Math.floor(Math.random()*3)];e.phase=PH.BIDDING;e.currentBid=0;e.seenBids=0;e.bids={};e.lastPlay=null;e.lastPlayer='';e.passCount=0;
 }
-
 function handleAction(e,action){
   if(action.type==='bid')return handleBid(e,action);
   if(action.type==='play')return handlePlay(e,action);
@@ -162,11 +256,11 @@ function handleBid(e,a){
 function handlePlay(e,a){
   if(e.phase!==PH.PLAYING||a.pid!==e.turn)return{valid:false};
   const cards=(a.cards||[]).map(parseCard);if(!cards.length)return{valid:false};
-  const hand=e.hands[a.pid];const remaining=[];const used=[];const tmp=[...hand];
-  for(const c of cards){const idx=tmp.findIndex(x=>x.s===c.s&&x.r===c.r);if(idx<0)return{valid:false,msg:'牌不在手中'};used.push(tmp[idx]);tmp.splice(idx,1);}
-  const ht=classify(used);if(ht===HT.INVALID)return{valid:false,msg:'无效牌型'};
-  if(e.lastPlay&&e.lastPlayer!==a.pid){if(!canBeat(used,ht,e.lastPlay.cards,e.lastPlay.type))return{valid:false,msg:'打不过'};}
-  e.hands[a.pid]=tmp;e.lastPlay={cards:used,type:ht};e.lastPlayer=a.pid;e.passCount=0;
+  const hand=e.hands[a.pid];const tmp=[...hand];
+  for(const c of cards){const idx=tmp.findIndex(x=>x.s===c.s&&x.r===c.r);if(idx<0)return{valid:false,msg:'牌不在手中'};tmp.splice(idx,1);}
+  const ht=classify(cards);if(ht===HT.INVALID)return{valid:false,msg:'无效牌型'};
+  if(e.lastPlay&&e.lastPlayer!==a.pid){if(!canBeat(cards,ht,e.lastPlay.cards,e.lastPlay.type))return{valid:false,msg:'打不过'};}
+  e.hands[a.pid]=tmp;e.lastPlay={cards,type:ht};e.lastPlayer=a.pid;e.passCount=0;
   if(tmp.length===0){e.phase=PH.RESULT;e.winner=a.pid;const il=a.pid===e.landlord;
     for(const p of e.players)e.scores[p]=il?(p===e.landlord?2*e.baseScore:-e.baseScore):(p!==e.landlord?e.baseScore:-2*e.baseScore);
     return{valid:true,gameOver:true};
@@ -180,53 +274,44 @@ function handlePass(e,a){
   if(e.passCount>=2){e.lastPlay=null;e.lastPlayer='';e.passCount=0;}
   return{valid:true};
 }
-
-// ═══ UI ═══
-function setMode(m){mode=m;document.getElementById('mode-solo').className=m==='solo'?'active':'';document.getElementById('mode-online').className=m==='online'?'active':'';document.getElementById('status').textContent=m==='solo'?'🎮 单人模式':'🌐 联网模式';}
-
-function startGame(game){
-  if(game!=='doudizhu'){alert('单人模式目前仅支持斗地主');return;}
-  document.getElementById('lobby').style.display='none';document.getElementById('table').style.display='block';
-  document.getElementById('match-info').textContent='斗地主 - 单人 vs AI';
-  engine=initEngine();dealCards(engine);myHand=engine.hands[myId].map(cardStr);selected=[];
-  updateTableUI();runAI();
-}
-
-function updateTableUI(){
+function updateDoudizhuUI(){
   const e=engine;if(!e)return;
   document.getElementById('phase-msg').textContent={waiting:'等待...',dealing:'发牌中',bidding:'叫地主!',playing:'出牌中',result:'游戏结束'}[e.phase]||e.phase;
   document.getElementById('r1').textContent='🃏×'+(e.hands[aiIds[0]]?.length||0)+(e.landlord===aiIds[0]?' 👑':'');
   document.getElementById('r2').textContent='🃏×'+(e.hands[aiIds[1]]?.length||0)+(e.landlord===aiIds[1]?' 👑':'');
-  document.getElementById('bottom-cards').textContent=e.bottom.length?('底牌: '+e.bottom.map(cardStr).join(' ')):'';
-  if(e.lastPlay){document.getElementById('last-play-info').textContent=(e.lastPlayer===myId?'你':(e.lastPlayer===aiIds[0]?'AI2':'AI3'))+' 出了 ['+handTypeStr(e.lastPlay.type)+'] '+e.lastPlay.cards.map(cardStr).join(' ');}
-  else{document.getElementById('last-play-info').textContent='';}
-  renderHand();
+  if(e.bottom.length&&!e.landlord)document.getElementById('bottom-cards').textContent='底牌隐藏';
+  else if(e.bottom.length&&e.landlord)document.getElementById('bottom-cards').textContent='底牌: '+e.bottom.map(cardStr).join(' ');
+  else document.getElementById('bottom-cards').textContent='';
+  if(e.lastPlay)document.getElementById('last-play-info').textContent=(e.lastPlayer===myId?'你':(e.lastPlayer===aiIds[0]?'AI2':'AI3'))+' 出了 ['+handTypeStr(e.lastPlay.type)+'] '+e.lastPlay.cards.map(cardStr).join(' ');
+  else document.getElementById('last-play-info').textContent='';
+  renderDoudizhuHand();
   const isPlay=e.phase===PH.PLAYING&&e.turn===myId;
   const isBid=e.phase===PH.BIDDING&&e.turn===myId;
   const canPass=isPlay&&e.lastPlay&&e.lastPlayer!==myId;
   document.getElementById('actions').innerHTML=
     (isBid?[0,1,2,3].map(s=>`<button class="bid-btn" onclick="doBid(${s})">${s===0?'不叫':s+'分'}</button>`).join(''):'')+
-    (isPlay?`<button class="act-btn" id="play-btn" onclick="doPlay()">出牌</button>`:'')+
-    (canPass?`<button class="act-btn" id="pass-btn" onclick="doPass()">不出</button>`:'');
+    (isPlay?`<button class="act-btn" id="play-btn" onclick="doDoudizhuPlay()">出牌</button>`:'')+
+    (canPass?`<button class="act-btn" id="pass-btn" onclick="doDoudizhuPass()">不出</button>`:'');
 }
-function renderHand(){
+function renderDoudizhuHand(){
   const c=document.getElementById('my-hand');
   c.innerHTML=myHand.map((s,i)=>{const isRed=s[0]==='H'||s[0]==='D';const isJoker=s==='SJ'||s==='BJ';const display=isJoker?(s==='SJ'?'🃏':'👑'):(s.slice(1)+(s[0]==='S'?'♠':s[0]==='H'?'♥':s[0]==='D'?'♦':'♣'));return`<div class="hand-card${isRed?' red':' black'}${isJoker?' joker':''}${selected.includes(i)?' sel':''}" onclick="toggleCard(${i})">${display}</div>`;}).join('');
 }
-function toggleCard(i){const idx=selected.indexOf(i);if(idx>=0)selected.splice(idx,1);else selected.push(i);renderHand();}
-function doPlay(){if(engine.turn!==myId||!selected.length)return;const cards=selected.sort((a,b)=>a-b).map(i=>myHand[i]);const r=handleAction(engine,{type:'play',pid:myId,cards});if(!r.valid){alert(r.msg);return;}selected=[];myHand=engine.hands[myId].map(cardStr);updateTableUI();if(r.gameOver)showResult();else runAI();}
-function doPass(){const r=handleAction(engine,{type:'pass',pid:myId});if(!r.valid){alert(r.msg);return;}updateTableUI();runAI();}
-function doBid(s){handleAction(engine,{type:'bid',pid:myId,score:s});updateTableUI();runAI();}
-
+function toggleCard(i){const idx=selected.indexOf(i);if(idx>=0)selected.splice(idx,1);else selected.push(i);renderDoudizhuHand();}
+function doDoudizhuPlay(){if(!selected.length)return;const cards=selected.sort((a,b)=>a-b).map(i=>myHand[i]);const r=handleAction(engine,{type:'play',pid:myId,cards});if(!r.valid){alert(r.msg);return;}selected=[];myHand=engine.hands[myId].map(cardStr);updateDoudizhuUI();if(r.gameOver)showDoudizhuResult();else runAI();}
+function doDoudizhuPass(){const r=handleAction(engine,{type:'pass',pid:myId});if(!r.valid){alert(r.msg);return;}updateDoudizhuUI();runAI();}
+function doBid(s){handleAction(engine,{type:'bid',pid:myId,score:s});updateDoudizhuUI();runAI();}
 function runAI(){
-  if(engine.phase===PH.RESULT){showResult();return;}
-  if(engine.turn===myId){updateTableUI();return;} // 等玩家操作
+  if(engine.phase===PH.RESULT){showDoudizhuResult();return;}
+  if(engine.turn===myId){updateDoudizhuUI();return;}
   setTimeout(()=>{
     const pid=engine.turn;if(!pid||pid===myId)return;
     if(engine.phase===PH.BIDDING){
       const score=aiBid(engine.hands[pid]);
-      handleAction(engine,{type:'bid',pid,score});
-      updateTableUI();runAI();
+      const res=handleAction(engine,{type:'bid',pid,score});
+      updateDoudizhuUI();
+      if(res.biddingDone) onBiddingDone();
+      runAI();
     }else if(engine.phase===PH.PLAYING){
       let action;
       if(!engine.lastPlay||engine.lastPlayer===pid){
@@ -240,25 +325,383 @@ function runAI(){
       if(pid===aiIds[0])document.getElementById('p1').textContent=action.type==='play'?'出了 '+action.cards.join(' '):'不出';
       if(pid===aiIds[1])document.getElementById('p2').textContent=action.type==='play'?'出了 '+action.cards.join(' '):'不出';
       myHand=engine.hands[myId]?engine.hands[myId].map(cardStr):[];
-      updateTableUI();
-      if(r.gameOver){showResult();return;}
+      updateDoudizhuUI();
+      if(r.gameOver){showDoudizhuResult();return;}
       runAI();
     }
-  },600);
+  },700);
+}
+function onBiddingDone(){
+  const el = document.getElementById('bottom-cards');
+  if(el){ el.classList.add('flipping'); setTimeout(()=>el.classList.remove('flipping'),800); }
+}
+function showDoudizhuResult(){
+  const win = engine && engine.winner === myId;
+  const detail = engine ? '得分: '+(engine.scores[myId]||0)+(engine.landlord===myId?' (地主)':' (农民)') : '';
+  showResult('doudizhu', win, detail);
+}
+function startDoudizhuGame(){
+  currentGame='doudizhu';
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('table').style.display='block';
+  document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
+  document.getElementById('ddz-table').classList.add('active');
+  document.getElementById('match-info').textContent='斗地主 - 单人 vs AI';
+  engine=initEngine();dealCards(engine);myHand=engine.hands[myId].map(cardStr);selected=[];
+  updateDoudizhuUI();runAI();
 }
 
-function showResult(){
-  const win=engine.winner===myId;
-  document.getElementById('result-title').textContent=win?'🎉 你赢了!':'😞 你输了';
-  document.getElementById('result-title').style.color=win?'#ffd740':'#90a4ae';
-  document.getElementById('result-score').textContent='得分: '+(engine.scores[myId]||0)+(engine.landlord===myId?' (地主)':' (农民)');
-  document.getElementById('result-overlay').style.display='flex';
+// ═══ TEXAS HOLD'EM ═══
+let texas = null;
+function startTexasGame(){
+  currentGame='texas';
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('table').style.display='block';
+  document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
+  document.getElementById('texas-table').classList.add('active');
+  document.getElementById('match-info').textContent='德州扑克 - 单人 vs AI';
+  initTexas();
+}
+function texasDeck(){let d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({suit:s,rank:r});return d;}
+function cardToEmoji(c){
+  const suitChar = ['♠','♥','♦','♣'][c.suit];
+  const rankVal = c.rank;
+  let rankStr;
+  if (rankVal <= 10) rankStr = rankVal === 1 ? 'A' : (rankVal === 10 ? '10' : String(rankVal));
+  else if (rankVal === 11) rankStr = 'J';
+  else if (rankVal === 12) rankStr = 'Q';
+  else if (rankVal === 13) rankStr = 'K';
+  else rankStr = '?';
+  return suitChar + rankStr;
+}
+function initTexas(){
+  texas = {
+    deck: texasDeck(),
+    players: [],
+    community: [],
+    pot: 0,
+    currentBet: 0,
+    phase: 'preflop',
+    roundOver: false,
+    smallBlind: 5,
+    bigBlind: 10,
+    initialPlayerChips: 1000
+  };
+  shuffle(texas.deck);
+  let names = ['你','AI-1','AI-2'];
+  for(let i=0;i<3;i++){
+    texas.players.push({name:names[i],hand:[],chips:1000,folded:false,allIn:false,bet:0});
+    texas.players[i].hand.push(texas.deck.pop(),texas.deck.pop());
+  }
+  texas.pot = 15;
+  texas.players[1].chips -= 5; texas.players[1].bet = 5;
+  texas.players[2].chips -= 10; texas.players[2].bet = 10;
+  texas.currentBet = 10;
+  texas.currentPlayerIdx = 0;
+  texas.phase = 'preflop';
+  renderTexasUI();
+  autoTexasActionIfNeeded();
+}
+function getTexasHandRank(p){
+  let all = [...p.hand, ...texas.community];
+  if(all.length < 5) return {type:-1,high:0};
+  function countRanks(cards){
+    let cnt={};for(let c of cards){let r=c.rank;cnt[r]=(cnt[r]||0)+1;}
+    return cnt;
+  }
+  let cnt = countRanks(all);
+  let pairs=[],triples=[],quads=0;
+  for(let r in cnt){
+    if(cnt[r]===2)pairs.push(parseInt(r));
+    if(cnt[r]===3)triples.push(parseInt(r));
+    if(cnt[r]===4)quads=parseInt(r);
+  }
+  let suits = {}; for(let c of all) suits[c.suit] = (suits[c.suit]||0)+1;
+  let flush = Object.values(suits).some(v=>v>=5);
+  let uniqueRanks = [...new Set(all.map(c=>c.rank))].sort((a,b)=>b-a);
+  let straight = false;
+  for(let i=0;i<=uniqueRanks.length-5;i++){
+    if(uniqueRanks[i]===uniqueRanks[i+4]+4){straight=true;break;}
+  }
+  if(straight && flush) return {type:8,high:uniqueRanks[0]};
+  if(quads) return {type:7,high:quads};
+  if(triples.length && pairs.length) return {type:6,high:triples[0]};
+  if(flush) return {type:5,high:uniqueRanks[0]};
+  if(straight) return {type:4,high:uniqueRanks[0]};
+  if(triples.length) return {type:3,high:triples[0]};
+  if(pairs.length>=2) return {type:2,high:Math.max(...pairs)};
+  if(pairs.length) return {type:1,high:pairs[0]};
+  return {type:0,high:uniqueRanks[0]};
+}
+function compareHands(a,b){
+  let ra=getTexasHandRank(a),rb=getTexasHandRank(b);
+  if(ra.type!==rb.type) return ra.type - rb.type;
+  return ra.high - rb.high;
+}
+function texasBet(pid,amount){
+  let p=texas.players[pid];
+  let diff=amount - p.bet;
+  if(diff > p.chips) diff = p.chips;
+  p.chips -= diff; p.bet += diff; texas.pot += diff;
+  if(amount > texas.currentBet) texas.currentBet = amount;
+  if(p.chips === 0) p.allIn = true;
+}
+function texasFoldPlayer(pid){
+  texas.players[pid].folded = true;
+}
+function texasNextPlayer(){
+  do{ texas.currentPlayerIdx = (texas.currentPlayerIdx+1) % texas.players.length; } while(texas.players[texas.currentPlayerIdx].folded || texas.players[texas.currentPlayerIdx].allIn);
+}
+function texasAllEqual(){
+  let target = texas.currentBet;
+  return texas.players.every(p=>p.folded||p.allIn||p.bet===target);
+}
+function texasAdvancePhase(){
+  if(texas.phase==='preflop'){
+    texas.phase='flop';
+    texas.community.push(texas.deck.pop(),texas.deck.pop(),texas.deck.pop());
+  }else if(texas.phase==='flop'){
+    texas.phase='turn';
+    texas.community.push(texas.deck.pop());
+  }else if(texas.phase==='turn'){
+    texas.phase='river';
+    texas.community.push(texas.deck.pop());
+  }else if(texas.phase==='river'){
+    texas.phase='showdown';
+  }
+  texas.currentPlayerIdx = 0;
+  texas.currentBet = 0;
+  texas.players.forEach(p=>p.bet=0);
+}
+function texasEndRound(){
+  let active = texas.players.filter(p=>!p.folded);
+  let winner = active[0];
+  for(let i=1;i<active.length;i++) if(compareHands(active[i], winner) > 0) winner = active[i];
+  winner.chips += texas.pot;
+  let win = texas.players[0] === winner;
+  let detail = win ? ('获得底池 '+texas.pot+' 筹码') : '';
+  texas.pot = 0;
+  let delta = texas.players[0].chips - texas.initialPlayerChips;
+  updateGold(delta);
+  showResult('texas', win, detail);
+}
+function autoTexasActionIfNeeded(){
+  if(texas.phase === 'showdown'){ texasEndRound(); renderTexasUI(); return; }
+  function endRoundCheck(){
+    if(texas.players.filter(p=>!p.folded).length === 1 || texasAllEqual()){
+      texasAdvancePhase();
+      if(texas.phase === 'showdown'){ texasEndRound(); renderTexasUI(); return; }
+      renderTexasUI();
+      if(texas.currentPlayerIdx === 0) renderTexasControls();
+      else autoTexasActionIfNeeded();
+      return;
+    }
+  }
+  let pid = texas.currentPlayerIdx;
+  if(pid === 0){
+    renderTexasControls();
+    return;
+  }
+  let p = texas.players[pid];
+  if(p.folded || p.allIn){ texasNextPlayer(); autoTexasActionIfNeeded(); return; }
+  let rank = getTexasHandRank(p);
+  if(rank.type >= 2){
+    let raiseTo = texas.currentBet + 10;
+    if(raiseTo <= p.chips) texasBet(pid, raiseTo);
+    else texasBet(pid, texas.currentBet);
+  }else if(rank.type === 1 && texas.currentBet < 20){
+    texasBet(pid, texas.currentBet);
+  }else{
+    texasFoldPlayer(pid);
+  }
+  texasNextPlayer();
+  endRoundCheck();
+}
+function renderTexasUI(){
+  let comm = document.getElementById('texas-community');
+  comm.innerHTML = '';
+  for(let i=0;i<5;i++){
+    let div = document.createElement('div'); div.className = 'card-slot';
+    if(i < texas.community.length){ div.textContent = cardToEmoji(texas.community[i]); div.classList.add('revealed'); }
+    else div.textContent = '?';
+    comm.appendChild(div);
+  }
+  document.getElementById('texas-pot').textContent = texas.pot;
+  let playersDiv = document.getElementById('texas-players');
+  playersDiv.innerHTML = '';
+  texas.players.forEach((p,i)=>{
+    let div = document.createElement('div'); div.className = 'texas-player';
+    div.innerHTML = `<div class="name">${p.name}</div><div class="chips">💰${p.chips}</div><div class="hole">`+
+      p.hand.map(c=>`<div class="${p.folded?'hidden':''}">${p.folded?'?':cardToEmoji(c)}</div>`).join('')+`</div><div class="status">${p.folded?'弃牌':p.allIn?'全下':(i===texas.currentPlayerIdx?'行动中':'')}</div>`;
+    playersDiv.appendChild(div);
+  });
+  document.getElementById('texas-info').textContent = '当前: ' + texas.phase;
+}
+function renderTexasControls(){
+  let p = texas.players[0];
+  if(p.folded || p.allIn){ texasNextPlayer(); autoTexasActionIfNeeded(); return; }
+  let callAmt = texas.currentBet - p.bet;
+  let html = '';
+  if(texas.currentBet === p.bet) html += '<button onclick="texasCheck()">看牌</button>';
+  else html += `<button onclick="texasCall()">跟注(${callAmt})</button>`;
+  html += '<button onclick="texasRaise()">加注</button>';
+  html += '<button onclick="texasFoldPlayer(0)">弃牌</button>';
+  html += '<button onclick="texasAllIn()">全下</button>';
+  document.getElementById('texas-controls').innerHTML = html;
+}
+function texasCheck(){ texasNextPlayer(); autoTexasActionIfNeeded(); }
+function texasCall(){ texasBet(0, texas.currentBet); texasNextPlayer(); autoTexasActionIfNeeded(); }
+function texasRaise(){ let raiseTo = (texas.currentBet||10)*2; texasBet(0, raiseTo); texasNextPlayer(); autoTexasActionIfNeeded(); }
+function texasAllIn(){ texasBet(0, texas.players[0].chips); texasNextPlayer(); autoTexasActionIfNeeded(); }
+
+// ═══ ZHAIJINHUA ═══
+let zjh = null;
+function startZhaijinhuaGame(){
+  currentGame='zhaijinhua';
+  document.getElementById('lobby').style.display='none';
+  document.getElementById('table').style.display='block';
+  document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
+  document.getElementById('zjh-table').classList.add('active');
+  document.getElementById('match-info').textContent='扎金花 - 单人 vs AI';
+  initZJH();
+}
+function zjhDeck(){ return texasDeck(); }
+function zjhHandType(hand){
+  let ranks = hand.map(c=>c.rank).sort((a,b)=>b-a);
+  let suits = hand.map(c=>c.suit);
+  let isFlush = suits.every(s=>s===suits[0]);
+  let isStraight = (ranks[0]-ranks[1]===1&&ranks[1]-ranks[2]===1) || (ranks[0]===14&&ranks[1]===3&&ranks[2]===2);
+  let count = {}; for(let r of ranks) count[r] = (count[r]||0)+1;
+  let vals = Object.values(count);
+  if(vals.includes(3)) return {type:5,name:'豹子',level:5,high:ranks[0]};
+  if(isFlush && isStraight) return {type:4,name:'同花顺',level:4,high:ranks[0]};
+  if(isFlush) return {type:3,name:'同花',level:3,high:ranks[0]};
+  if(isStraight) return {type:2,name:'顺子',level:2,high:ranks[0]};
+  if(vals.includes(2)) return {type:1,name:'对子',level:1,high:Object.keys(count).find(k=>count[k]===2)};
+  return {type:0,name:'散牌',level:0,high:ranks[0]};
+}
+function zjhCompare(a,b){
+  let ta = zjhHandType(a), tb = zjhHandType(b);
+  if(ta.level !== tb.level) return ta.level - tb.level;
+  return ta.high - tb.high;
+}
+function initZJH(){
+  let deck = zjhDeck(); shuffle(deck);
+  zjh = {
+    players:[
+      {name:'你',cards:[],chips:200,folded:false,looked:false,bet:0},
+      {name:'AI-1',cards:[],chips:200,folded:false,looked:false,bet:0},
+      {name:'AI-2',cards:[],chips:200,folded:false,looked:false,bet:0}
+    ],
+    deck,
+    pot:0,
+    currentBet:5,
+    turn:0
+  };
+  for(let i=0;i<3;i++) zjh.players[i].cards.push(deck.pop(),deck.pop(),deck.pop());
+  zjh.players.forEach(p=>{ p.bet = 5; });
+  zjh.pot = 15;
+  renderZJHUI();
+  if(zjh.turn !== 0) autoZJH();
+}
+function renderZJHUI(){
+  let html = '';
+  zjh.players.forEach((p,i)=>{
+    html += `<div class="zjh-player"><div class="name">${p.name} ${p.folded?'(弃牌)':''}</div><div class="cards">`;
+    if(p.folded || (!p.looked && i!==0)){
+      for(let j=0;j<3;j++) html += '<div class="hidden">?</div>';
+    }else{
+      p.cards.forEach(c=>html+=`<div>${cardToEmoji(c)}</div>`);
+    }
+    html += `</div><div>💰${p.chips}</div></div>`;
+  });
+  document.getElementById('zjh-players').innerHTML = html;
+  document.getElementById('zjh-info').textContent = `底池:${zjh.pot} | 当前注:${zjh.currentBet} | 回合:${zjh.players[zjh.turn].name}`;
+  if(zjh.turn === 0){
+    let controls = '<button onclick="playZJH(\'look\')">看牌</button>';
+    controls += '<button onclick="playZJH(\'call\')">跟注</button>';
+    controls += '<button onclick="playZJH(\'raise\')">加注</button>';
+    controls += '<button onclick="playZJH(\'compare\')">比牌</button>';
+    controls += '<button onclick="playZJH(\'fold\')">弃牌</button>';
+    document.getElementById('zjh-controls').innerHTML = controls;
+  }else{
+    document.getElementById('zjh-controls').innerHTML = '';
+  }
+}
+function playZJH(action){
+  let p = zjh.players[0]; if(p.folded) return;
+  if(action === 'look'){ p.looked = true; renderZJHUI(); return; }
+  else if(action === 'fold'){ p.folded = true; }
+  else if(action === 'call'){ let cost = zjh.currentBet; if(cost > p.chips) cost = p.chips; p.chips -= cost; p.bet += cost; zjh.pot += cost; }
+  else if(action === 'raise'){ let newBet = zjh.currentBet * 2; if(newBet > p.chips) newBet = p.chips; zjh.currentBet = newBet; p.chips -= newBet; p.bet += newBet; zjh.pot += newBet; }
+  else if(action === 'compare'){ zjhFinalize(); return; }
+  zjh.turn = (zjh.turn+1) % 3;
+  renderZJHUI();
+  autoZJH();
+}
+function autoZJH(){
+  if(zjh.players.filter(p=>!p.folded).length <= 1){ zjhFinalize(); return; }
+  let pid = zjh.turn; let p = zjh.players[pid];
+  if(p.folded){ zjh.turn = (zjh.turn+1)%3; setTimeout(autoZJH,400); return; }
+  let type = zjhHandType(p.cards);
+  if(type.level >= 2) playZJHAI('call',pid);
+  else if(type.level === 1) playZJHAI(Math.random()<0.5?'call':'fold',pid);
+  else playZJHAI('fold',pid);
+}
+function playZJHAI(action,pid){
+  let p = zjh.players[pid]; if(p.folded) return;
+  if(action === 'fold') p.folded = true;
+  else if(action === 'call'){ let cost = zjh.currentBet; if(cost > p.chips) cost = p.chips; p.chips -= cost; p.bet += cost; zjh.pot += cost; }
+  zjh.turn = (zjh.turn+1)%3;
+  renderZJHUI();
+  if(zjh.turn === 0) renderZJHUI();
+  else setTimeout(autoZJH,400);
+}
+function zjhFinalize(){
+  let active = zjh.players.filter(p=>!p.folded);
+  let winner = active[0];
+  if(active.length > 1){
+    active.sort((a,b)=>zjhCompare(a.cards,b.cards));
+    winner = active[active.length-1];
+  }
+  winner.chips += zjh.pot;
+  let win = (winner === zjh.players[0]);
+  let detail = win ? ('获得底池 '+zjh.pot+' 筹码') : '';
+  let delta = zjh.players[0].chips - 200;
+  updateGold(delta);
+  zjh.pot = 0;
+  showResult('zhaijinhua', win, detail);
+}
+
+// ═══ COMMON RESULT ═══
+function showResult(game, win, detail=''){
+  recordResult(game, win);
+  const titleEl = document.getElementById('result-title');
+  const scoreEl = document.getElementById('result-score');
+  titleEl.textContent = win ? '🎉 你赢了!' : '😞 你输了';
+  titleEl.style.color = win ? '#ffd740' : '#90a4ae';
+  scoreEl.textContent = detail;
+  document.getElementById('result-overlay').style.display = 'flex';
+  if(win) spawnConfetti();
+}
+function spawnConfetti(){
+  const w = document.createElement('div'); w.className = 'confetti-wrapper';
+  for(let i=0;i<60;i++){
+    const p = document.createElement('div'); p.className = 'confetti-piece';
+    p.style.left = Math.random()*100 + '%';
+    p.style.animationDelay = Math.random()*2+'s';
+    p.style.background = `hsl(${Math.random()*360},80%,60%)`;
+    w.appendChild(p);
+  }
+  document.body.appendChild(w);
+  setTimeout(()=>w.remove(), 3000);
 }
 function backToLobby(){
-  document.getElementById('result-overlay').style.display='none';
-  document.getElementById('lobby').style.display='flex';
-  document.getElementById('table').style.display='none';
-  engine=null;myHand=[];selected=[];
+  document.getElementById('result-overlay').style.display = 'none';
+  document.getElementById('lobby').style.display = 'flex';
+  document.getElementById('table').style.display = 'none';
+  engine = null; myHand=[]; selected=[];
+  texas = null; zjh = null;
 }
 </script>
 </body>
