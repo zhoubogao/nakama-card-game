@@ -26,13 +26,19 @@ const (
 )
 
 type PlayerState struct {
-	ID     string      `json:"id"`
-	Hand   game.Cards  `json:"-"` // 不序列化
-	Stack  int64       `json:"stack"`
-	Bet    int64       `json:"bet"`
-	Folded bool        `json:"folded"`
-	AllIn  bool        `json:"all_in"`
-	Seat   int         `json:"seat"`
+	ID       string      `json:"id"`
+	Hand     game.Cards  `json:"-"`
+	Stack    int64       `json:"stack"`
+	Bet      int64       `json:"bet"`
+	Folded   bool        `json:"folded"`
+	AllIn    bool        `json:"all_in"`
+	Seat     int         `json:"seat"`
+	TotalBet int64       `json:"-"`
+}
+
+type SidePot struct {
+	Level int64
+	Chips int64
 }
 
 type Engine struct {
@@ -40,7 +46,7 @@ type Engine struct {
 	deck       game.Cards
 	community  game.Cards
 	pot        int64
-	sidePots   []int64
+	sidePots   []SidePot
 	round      Round
 	dealerIdx  int
 	activeIdx  int
@@ -90,7 +96,6 @@ func (e *Engine) DealCards() error {
 		e.deck[i], e.deck[j] = e.deck[j], e.deck[i]
 	})
 
-	// 每人 2 张
 	for i, p := range e.players {
 		p.Hand = make(game.Cards, 2)
 		p.Hand[0] = e.deck[i*2]
@@ -98,6 +103,7 @@ func (e *Engine) DealCards() error {
 		p.Folded = false
 		p.AllIn = false
 		p.Bet = 0
+		p.TotalBet = 0
 	}
 	e.community = nil
 	e.pot = 0
@@ -105,16 +111,16 @@ func (e *Engine) DealCards() error {
 	e.round = PreFlop
 	e.currentBet = e.bigBlind
 
-	// 盲注
 	sbIdx := (e.dealerIdx + 1) % len(e.players)
 	bbIdx := (e.dealerIdx + 2) % len(e.players)
 	e.players[sbIdx].Stack -= e.smallBlind
 	e.players[sbIdx].Bet = e.smallBlind
+	e.players[sbIdx].TotalBet = e.smallBlind
 	e.players[bbIdx].Stack -= e.bigBlind
 	e.players[bbIdx].Bet = e.bigBlind
+	e.players[bbIdx].TotalBet = e.bigBlind
 	e.pot = e.smallBlind + e.bigBlind
 
-	// 小盲后面第一个行动
 	e.activeIdx = (e.dealerIdx + 3) % len(e.players)
 	e.turn = e.players[e.activeIdx].ID
 	e.phase = game.PhaseBetting
@@ -143,7 +149,7 @@ func (e *Engine) handleBet(action game.Action) (*game.ActionResult, error) {
 
 	var req struct {
 		Amount int64  `json:"amount"`
-		Action string `json:"bet_action"` // call, raise, check, all_in
+		Action string `json:"bet_action"`
 	}
 	json.Unmarshal(action.Data, &req)
 
@@ -164,6 +170,7 @@ func (e *Engine) handleBet(action game.Action) (*game.ActionResult, error) {
 		}
 		p.Stack -= toCall
 		p.Bet += toCall
+		p.TotalBet += toCall
 		e.pot += toCall
 	case "raise":
 		if req.Amount <= e.currentBet {
@@ -176,11 +183,13 @@ func (e *Engine) handleBet(action game.Action) (*game.ActionResult, error) {
 		}
 		p.Stack -= toAdd
 		p.Bet += toAdd
+		p.TotalBet += toAdd
 		e.currentBet = p.Bet
 		e.pot += toAdd
 	case "all_in":
 		e.pot += p.Stack
 		p.Bet += p.Stack
+		p.TotalBet += p.Stack
 		p.Stack = 0
 		p.AllIn = true
 		if p.Bet > e.currentBet {
@@ -199,7 +208,6 @@ func (e *Engine) handleFold(action game.Action) (*game.ActionResult, error) {
 	p := e.players[e.activeIdx]
 	p.Folded = true
 
-	// 如果只剩一人
 	active := e.activePlayers()
 	if len(active) == 1 {
 		return e.finishGame(active[0].ID)
@@ -212,7 +220,6 @@ func (e *Engine) advanceAction() (*game.ActionResult, error) {
 	e.actedCount++
 	active := e.activePlayers()
 
-	// 所有人都行动过且 bet 对齐(或 all-in)
 	allEq := true
 	for _, p := range active {
 		if p.Bet != e.currentBet && !p.AllIn {
@@ -225,7 +232,6 @@ func (e *Engine) advanceAction() (*game.ActionResult, error) {
 		return e.advanceRound()
 	}
 
-	// 找下一个行动者
 	e.moveToNextActive()
 	return &game.ActionResult{
 		Valid:    true,
@@ -235,9 +241,9 @@ func (e *Engine) advanceAction() (*game.ActionResult, error) {
 }
 
 func (e *Engine) advanceRound() (*game.ActionResult, error) {
-	// 收集本 round 下注到 pot
+	e.buildSidePots()
+
 	for _, p := range e.players {
-		e.pot += p.Bet
 		p.Bet = 0
 	}
 	e.currentBet = 0
@@ -279,7 +285,6 @@ func (e *Engine) showdown() (*game.ActionResult, error) {
 		return e.finishGame(active[0].ID)
 	}
 
-	// 牌力比较
 	type scored struct {
 		id    string
 		score int
@@ -311,7 +316,52 @@ func (e *Engine) finishGame(winner string) (*game.ActionResult, error) {
 	}, nil
 }
 
-// ─── Helpers ───
+func (e *Engine) buildSidePots() {
+	var bets []int64
+	for _, p := range e.players {
+		if !p.Folded {
+			bets = append(bets, p.TotalBet)
+		}
+	}
+	if len(bets) == 0 {
+		e.sidePots = nil
+		return
+	}
+	sort.Slice(bets, func(i, j int) bool { return bets[i] < bets[j] })
+
+	var levels []int64
+	levels = append(levels, bets[0])
+	for i := 1; i < len(bets); i++ {
+		if bets[i] != levels[len(levels)-1] {
+			levels = append(levels, bets[i])
+		}
+	}
+
+	e.sidePots = nil
+	prev := int64(0)
+	for _, lvl := range levels {
+		diff := lvl - prev
+		if diff <= 0 {
+			prev = lvl
+			continue
+		}
+		var cnt int64
+		for _, p := range e.players {
+			if !p.Folded && p.TotalBet >= lvl {
+				cnt++
+			}
+		}
+		if cnt > 0 {
+			e.sidePots = append(e.sidePots, SidePot{Level: lvl, Chips: diff * cnt})
+		}
+		prev = lvl
+	}
+
+	e.pot = 0
+	for _, p := range e.players {
+		e.pot += p.TotalBet
+	}
+}
 
 func (e *Engine) activePlayers() []*PlayerState {
 	var a []*PlayerState
@@ -334,8 +384,6 @@ func (e *Engine) moveToNextActive() {
 		}
 	}
 }
-
-// ─── Public/Private State ───
 
 func (e *Engine) GetPublicState() json.RawMessage {
 	ps := make([]map[string]interface{}, len(e.players))
@@ -377,18 +425,15 @@ func (e *Engine) IsGameOver() bool { return e.phase == game.PhaseResult }
 func (e *Engine) GetResult() *game.GameResult {
 	r := &game.GameResult{Scores: make(map[string]int64)}
 	for _, p := range e.players {
-		r.Scores[p.ID] = p.Stack - 1000 // 净收益
+		r.Scores[p.ID] = p.Stack - 1000
 	}
 	return r
 }
 
 func (e *Engine) AIDecide(playerID string) (game.Action, error) {
-	// 简单 AI：总是 call
 	sd, _ := json.Marshal(map[string]interface{}{"bet_action": "call"})
 	return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: sd}, nil
 }
-
-// ─── Build/Cards ───
 
 func buildDeck() game.Cards {
 	d := make(game.Cards, DeckSize)
@@ -402,15 +447,10 @@ func buildDeck() game.Cards {
 	return d
 }
 
-// rankOrder 将 game.Rank 转换为标准的扑克排序值
-// 2->0,3->1, ..., A->12
 func rankOrder(r game.Rank) int {
 	return (int(r) + 1) % 13
 }
 
-// evalHand 评估最多7张牌（2手牌+5公共牌）组成的最佳5张牌组合，
-// 遍历所有 C(7,5)=21 种组合，取最优得分。
-// 牌型等级：9 皇家同花顺 > 8 同花顺 > 7 四条 > 6 葫芦 > 5 同花 > 4 顺子 > 3 三条 > 2 两对 > 1 一对 > 0 高牌
 func evalHand(cards game.Cards) int {
 	if len(cards) < 5 {
 		return 0
@@ -435,11 +475,7 @@ func evalHand(cards game.Cards) int {
 	return best
 }
 
-// score5 计算5张牌的得分，使用紧凑编码：
-// rank(4 bits)<<20 | kicker1(4 bits)<<16 | kicker2<<12 | kicker3<<8 | kicker4<<4 | kicker5
-// 踢脚按比较重要性降序排列，空缺位填 0。
 func score5(cards game.Cards) int {
-	// 只接受5张牌
 	r := make([]int, 5)
 	suit := cards[0].Suit
 	flush := true
@@ -451,13 +487,11 @@ func score5(cards game.Cards) int {
 	}
 	sort.Ints(r)
 
-	// 频率
 	var freq [13]int
 	for _, v := range r {
 		freq[v]++
 	}
 
-	// 检测顺子（含轮子A2345），必须五张不同点数
 	distinct := true
 	for i := 0; i < 4; i++ {
 		if r[i] == r[i+1] {
@@ -473,16 +507,14 @@ func score5(cards game.Cards) int {
 			highStraight = r[4]
 		} else if r[0] == 0 && r[1] == 1 && r[2] == 2 && r[3] == 3 && r[4] == 12 {
 			straight = true
-			highStraight = 3 // 5 -> rankOrder 3
+			highStraight = 3
 		}
 	}
 
 	var rank int
 	var kicks [5]int
 
-	// 同花顺
 	if straight && flush {
-		// 皇家同花顺：10~A 同花
 		if r[0] == 8 && r[4] == 12 {
 			rank = 9
 		} else {
@@ -490,7 +522,6 @@ func score5(cards game.Cards) int {
 		}
 		kicks[0] = highStraight
 	} else {
-		// 四条
 		var quad int = -1
 		for k := 12; k >= 0; k-- {
 			if freq[k] == 4 {
@@ -510,7 +541,6 @@ func score5(cards game.Cards) int {
 			kicks[0] = quad
 			kicks[1] = single
 		} else {
-			// 葫芦
 			var trip int = -1
 			for k := 12; k >= 0; k-- {
 				if freq[k] >= 3 {
@@ -544,7 +574,6 @@ func score5(cards game.Cards) int {
 				rank = 4
 				kicks[0] = highStraight
 			} else {
-				// 三条
 				var trip int = -1
 				for k := 12; k >= 0; k-- {
 					if freq[k] == 3 {
@@ -570,7 +599,6 @@ func score5(cards game.Cards) int {
 						kicks[2] = rem[1]
 					}
 				} else {
-					// 两对
 					first := -1
 					second := -1
 					for k := 12; k >= 0; k-- {
@@ -598,7 +626,6 @@ func score5(cards game.Cards) int {
 							kicks[2] = kicker
 						}
 					} else {
-						// 一对
 						var pair int = -1
 						for k := 12; k >= 0; k-- {
 							if freq[k] == 2 {
@@ -627,7 +654,6 @@ func score5(cards game.Cards) int {
 								kicks[3] = rem[2]
 							}
 						} else {
-							// 高牌
 							rank = 0
 							idx := 0
 							for k := 12; k >= 0 && idx < 5; k-- {
@@ -643,7 +669,6 @@ func score5(cards game.Cards) int {
 		}
 	}
 
-	// 编码：4 bits per component
 	score := (rank << 20) | (kicks[0] << 16) | (kicks[1] << 12) | (kicks[2] << 8) | (kicks[3] << 4) | kicks[4]
 	return score
 }

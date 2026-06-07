@@ -18,24 +18,25 @@ const (
 type HandRank int
 
 const (
-	RankHighCard    HandRank = iota // 散牌
-	RankPair                        // 对子
-	RankStraight                    // 顺子
-	RankFlush                       // 同花
-	RankStraightFlush               // 同花顺
-	RankTriple                      // 豹子
-	RankTripleA                     // 豹子 A (最大)
-	Rank235                         // 2-3-5 不同花色（最大）
+	RankHighCard    HandRank = iota
+	RankPair
+	RankStraight
+	RankFlush
+	RankStraightFlush
+	RankTriple
+	RankTripleA
+	Rank235
 )
 
 type PlayerState struct {
-	ID        string      `json:"id"`
-	Hand      game.Cards  `json:"-"`
-	Stack     int64       `json:"stack"`
-	Bet       int64       `json:"bet"`
-	Folded    bool        `json:"folded"`
-	Active    bool        `json:"active"`      // 闷牌/看牌
-	SeenCards bool        `json:"seen_cards"`  // 看过自己的牌
+	ID        string     `json:"id"`
+	Hand      game.Cards `json:"-"`
+	Stack     int64      `json:"stack"`
+	Bet       int64      `json:"bet"`
+	Folded    bool       `json:"folded"`
+	Active    bool       `json:"active"`
+	SeenCards bool       `json:"seen_cards"`
+	AllIn     bool       `json:"all_in"`
 }
 
 type Engine struct {
@@ -85,7 +86,6 @@ func (e *Engine) DealCards() error {
 		e.deck[i], e.deck[j] = e.deck[j], e.deck[i]
 	})
 
-	// 每人 3 张
 	for i, p := range e.players {
 		p.Hand = make(game.Cards, 3)
 		copy(p.Hand, e.deck[i*3:(i+1)*3])
@@ -93,17 +93,16 @@ func (e *Engine) DealCards() error {
 		p.Active = true
 		p.SeenCards = false
 		p.Bet = 0
+		p.AllIn = false
 	}
 	e.pot = 0
 	e.currentBet = e.minBet
 	e.round = 0
-	// 每人先交底注
 	for _, p := range e.players {
 		p.Stack -= e.minBet
 		e.pot += e.minBet
 	}
 
-	// 喜钱：豹子（含豹子 A）或同花顺出现时，所有人强制再加一次底注
 	hasJoy := false
 	for _, p := range e.players {
 		rank := evalHand(p.Hand)
@@ -138,7 +137,6 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 	}
 }
 
-// Bet 包含: 下注/跟注/加注/看牌
 func (e *Engine) handleBet(action game.Action) (*game.ActionResult, error) {
 	if action.PlayerID != e.turn {
 		return &game.ActionResult{Valid: false, Message: "not your turn"}, nil
@@ -146,7 +144,7 @@ func (e *Engine) handleBet(action game.Action) (*game.ActionResult, error) {
 	p := e.players[e.activeIdx]
 
 	var req struct {
-		Action string `json:"bet_action"` // bet, raise, see_cards
+		Action string `json:"bet_action"`
 		Amount int64  `json:"amount"`
 	}
 	json.Unmarshal(action.Data, &req)
@@ -162,7 +160,7 @@ func (e *Engine) handleBet(action game.Action) (*game.ActionResult, error) {
 			e.currentBet = amount
 		}
 		if p.SeenCards {
-			amount *= 2 // 明牌加倍
+			amount *= 2
 		}
 		if amount > p.Stack {
 			amount = p.Stack
@@ -170,6 +168,9 @@ func (e *Engine) handleBet(action game.Action) (*game.ActionResult, error) {
 		p.Stack -= amount
 		p.Bet += amount
 		e.pot += amount
+		if p.Stack == 0 {
+			p.AllIn = true
+		}
 	case "see_cards":
 		p.SeenCards = true
 	}
@@ -191,16 +192,19 @@ func (e *Engine) handleFold(action game.Action) (*game.ActionResult, error) {
 	return e.nextTurn()
 }
 
-// Compare: 比牌
 func (e *Engine) handleCompare(action game.Action) (*game.ActionResult, error) {
 	if action.PlayerID != e.turn {
 		return &game.ActionResult{Valid: false, Message: "not your turn"}, nil
 	}
 
 	var req struct {
-		Target string `json:"target"` // 要比谁的牌
+		Target string `json:"target"`
 	}
 	json.Unmarshal(action.Data, &req)
+
+	if action.PlayerID == req.Target {
+		return &game.ActionResult{Valid: false, Message: "cannot compare with yourself"}, nil
+	}
 
 	targetIdx := -1
 	for i, p := range e.players {
@@ -213,14 +217,11 @@ func (e *Engine) handleCompare(action game.Action) (*game.ActionResult, error) {
 		return &game.ActionResult{Valid: false, Message: "invalid target"}, nil
 	}
 
-	// 比牌
 	me := e.players[e.activeIdx]
 	them := e.players[targetIdx]
-	myRank := evalHand(me.Hand)
-	theirRank := evalHand(them.Hand)
+	cmp := compareHands(me.Hand, them.Hand)
 
-	if myRank >= theirRank {
-		// 我赢，对方出局
+	if cmp >= 0 {
 		them.Folded = true
 	} else {
 		me.Folded = true
@@ -268,15 +269,13 @@ func (e *Engine) finishGame(winner string) (*game.ActionResult, error) {
 	}, nil
 }
 
-// ─── State ───
-
 func (e *Engine) GetPublicState() json.RawMessage {
 	ps := make([]map[string]interface{}, len(e.players))
 	for i, p := range e.players {
 		ps[i] = map[string]interface{}{
-			"id":        p.ID,
-			"stack":     p.Stack,
-			"folded":    p.Folded,
+			"id":         p.ID,
+			"stack":      p.Stack,
+			"folded":     p.Folded,
 			"seen_cards": p.SeenCards,
 		}
 	}
@@ -312,7 +311,6 @@ func (e *Engine) GetResult() *game.GameResult {
 }
 
 func (e *Engine) AIDecide(playerID string) (game.Action, error) {
-	// 找到对应玩家
 	var p *PlayerState
 	for _, pl := range e.players {
 		if pl.ID == playerID {
@@ -324,10 +322,9 @@ func (e *Engine) AIDecide(playerID string) (game.Action, error) {
 		return game.Action{}, fmt.Errorf("player not found")
 	}
 
-	score := handScore(p.Hand)
+	rank := evalHand(p.Hand)
 
-	// 豹子（score > 0.8） -> 加注
-	if score > 0.8 {
+	if rank == Rank235 || rank == RankTripleA || rank >= RankTriple {
 		if p.Stack > e.currentBet {
 			amount := e.currentBet * 2
 			if amount <= e.currentBet {
@@ -342,24 +339,14 @@ func (e *Engine) AIDecide(playerID string) (game.Action, error) {
 			})
 			return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: data}, nil
 		}
-		// 加注条件不满足时降级为跟注
 	}
-	// 同花顺及以上（score > 0.6） -> 跟注
-	if score > 0.6 {
+	if rank >= RankPair {
 		data, _ := json.Marshal(map[string]interface{}{"bet_action": "bet"})
 		return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: data}, nil
 	}
-	// 对子及以上（score > 0.3） -> 看牌
-	if score > 0.3 {
-		data, _ := json.Marshal(map[string]interface{}{"bet_action": "see_cards"})
-		return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: data}, nil
-	}
-	// 散牌 -> 弃牌
 	data, _ := json.Marshal(map[string]interface{}{})
 	return game.Action{Type: game.ActionFold, PlayerID: playerID, Data: data}, nil
 }
-
-// ─── Helpers ───
 
 func (e *Engine) activePlayers() []*PlayerState {
 	var a []*PlayerState
@@ -383,13 +370,11 @@ func buildDeck() game.Cards {
 	return d
 }
 
-// 牌型判断
 func evalHand(cards game.Cards) HandRank {
 	if len(cards) != 3 {
 		return RankHighCard
 	}
 
-	// 2-3-5 不同花色（最大）
 	rankSet := map[game.Rank]int{}
 	suitSet := map[game.Suit]int{}
 	for _, c := range cards {
@@ -408,7 +393,6 @@ func evalHand(cards game.Cards) HandRank {
 	ranks := []int{int(r0), int(r1), int(r2)}
 	sort.Ints(ranks)
 	isStraight := ranks[2]-ranks[1] == 1 && ranks[1]-ranks[0] == 1
-	// A23 也算顺
 	isA23 := ranks[0] == int(game.Rank3) && ranks[1] == int(game.Rank2) && ranks[2] == int(game.RankA)
 	if isA23 {
 		isStraight = true
@@ -435,24 +419,94 @@ func evalHand(cards game.Cards) HandRank {
 	return RankHighCard
 }
 
-// handScore 将牌型映射为 0～1 的分数，供 AI 决策使用
-func handScore(hand game.Cards) float64 {
-	switch evalHand(hand) {
-	case Rank235, RankTripleA:
-		return 1.0
+func rankOrder(r game.Rank) int {
+	return (int(r) + 1) % 13
+}
+
+func rankPriority(r HandRank) int {
+	switch r {
+	case Rank235:
+		return 10
+	case RankTripleA:
+		return 9
 	case RankTriple:
-		return 0.9
+		return 8
 	case RankStraightFlush:
-		return 0.8
+		return 7
 	case RankFlush:
-		return 0.65
+		return 6
 	case RankStraight:
-		return 0.5
+		return 5
 	case RankPair:
-		return 0.35
+		return 4
 	default:
-		return 0.1
+		return 0
 	}
+}
+
+func getRankKey(cards game.Cards, rank HandRank) []int {
+	vals := make([]int, 3)
+	for i, c := range cards {
+		vals[i] = rankOrder(c.Rank)
+	}
+	sort.Slice(vals, func(i, j int) bool { return vals[i] > vals[j] })
+
+	switch rank {
+	case RankTriple, RankTripleA:
+		return []int{vals[0]}
+	case RankStraightFlush, RankStraight:
+		if vals[0] == 12 && vals[1] == 1 && vals[2] == 0 {
+			return []int{1}
+		}
+		return []int{vals[0]}
+	case RankFlush, RankHighCard:
+		return vals
+	case RankPair:
+		freq := map[int]int{}
+		for _, v := range vals {
+			freq[v]++
+		}
+		var pair, kicker int
+		for _, v := range vals {
+			if freq[v] == 2 {
+				pair = v
+			} else {
+				kicker = v
+			}
+		}
+		return []int{pair, kicker}
+	default:
+		return vals
+	}
+}
+
+func compareHands(a, b game.Cards) int {
+	ra := evalHand(a)
+	rb := evalHand(b)
+
+	if ra != rb {
+		pa := rankPriority(ra)
+		pb := rankPriority(rb)
+		if pa > pb {
+			return 1
+		}
+		if pa < pb {
+			return -1
+		}
+		return 0
+	}
+
+	ka := getRankKey(a, ra)
+	kb := getRankKey(b, rb)
+	for i := 0; i < len(ka) && i < len(kb); i++ {
+		if ka[i] > kb[i] {
+			return 1
+		}
+		if ka[i] < kb[i] {
+			return -1
+		}
+	}
+	return 0
 }
 
 func jsonMarshal(v interface{}) json.RawMessage {
