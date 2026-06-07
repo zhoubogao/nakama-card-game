@@ -21,7 +21,7 @@ var cardMatchInit = function(ctx, logger, nk, params) {
         deck: [],
         remain: {}
     };
-    return { state: s, tickRate: 10, label: gt, maxPlayers: 9 };
+    return { state: s, tickRate: 10, label: gt, maxPlayers: 3 };
 };
 
 var cardOrder = {
@@ -238,6 +238,10 @@ var cardMatchLoop = function(ctx, logger, nk, d, tick, state, msgs) {
             var idx2 = state.players.indexOf(m.userId);
             state.turn = state.players[(idx2 + 1) % state.players.length];
             if (state.passCount >= 2) {
+                // round ends, turn goes back to the player who last played
+                if (state.lastPlay && state.lastPlay.player) {
+                    state.turn = state.lastPlay.player;
+                }
                 state.lastPlay = null;
                 state.lastPlayer = "";
                 state.passCount = 0;
