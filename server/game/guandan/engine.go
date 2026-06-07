@@ -207,3 +207,16 @@ func removeCards(hand, out game.Cards) game.Cards {
 	}
 	return cp
 }
+
+// GongCard returns the gong card details if any.
+// It returns fromPlayer (the player who offers), toPlayer (the receiver),
+// the card, hasGong (true if a gong is required), and err if something is wrong.
+func (e *Engine) GongCard() (fromPlayer, toPlayer string, card game.Card, hasGong bool, err error) {
+	return "", "", game.Card{}, false, errors.New("gong not implemented")
+}
+
+// FengRenPei returns a card that can be used as the "FengRenPei" wildcard,
+// and a boolean indicating if such a card exists.
+func (e *Engine) FengRenPei() (card game.Card, has bool) {
+	return game.Card{}, false
+}
