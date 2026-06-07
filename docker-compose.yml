@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  nakama:
+    image: heroiclabs/nakama:3.25.0
+    container_name: card-game-nakama
+    ports:
+      - "7350:7350" # HTTP
+      - "7351:7351" # gRPC
+    volumes:
+      - ./server:/nakama/data/modules
+      - ./nakama-data:/nakama/data
+    environment:
+      - NAKAMA_DATABASE_ADDRESS=root@cockroachdb:26257
+    entrypoint:
+      - "/nakama/nakama"
+      - "--database.address"
+      - "root@cockroachdb:26257"
+      - "--session.token_expiry_sec=86400"
+      - "--logger.level=INFO"
+    depends_on:
+      - cockroachdb
+    restart: unless-stopped
+
+  cockroachdb:
+    image: cockroachdb/cockroach:latest-v23.1
+    container_name: card-game-db
+    command: start-single-node --insecure
+    ports:
+      - "8080:8080" # Admin UI
+      - "26257:26257"
+    volumes:
+      - ./cockroach-data:/cockroach/cockroach-data
+    restart: unless-stopped

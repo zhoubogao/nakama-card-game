@@ -1,0 +1,32 @@
+# Aider 配置文件 — Nakama Card Game Hall
+# 使用: aider --model openai/deepseek-v4-pro
+
+## ─── DeepSeek V4 Pro API ───
+openai-api-base: https://api.deepseek.com/v1
+# openai-api-key 从环境变量 OPENAI_API_KEY 读取
+
+## ─── 模型设置 ───
+model: openai/deepseek-v4-pro
+weak-model: openai/deepseek-v4-flash
+
+## ─── 编辑模式 ───
+# architect 模式: deepseek 先出方案，确认后再写代码
+# 大任务加 --architect 参数
+architect: false
+
+## ─── Git ───
+# 自动 commit，方便改坏了 revert
+auto-commits: true
+dirty-commits: true
+attribute-author: false
+attribute-committer: false
+attribute-commit-message-author: false
+
+## ─── 地图式文件 ───
+# 自动加载整个项目相关文件
+auto-test: true
+test-cmd: "cd server && go test ./..."
+
+## ─── 其他 ───
+dark-mode: true
+vim: true

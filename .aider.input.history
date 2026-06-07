@@ -1,0 +1,12 @@
+
+# 2026-06-07 16:11:13.712092
++读取 server/game/texas/engine.go，理解德州扑克引擎的全部逻辑，然后创建 server/game/texas/engine_test.go，写完整的单元测试覆盖：1.Deck构建 2.引擎Init 3.发牌DealCards 4.盲注逻辑 5.下注Call/Raise/All-in 6.弃牌Fold 7.翻牌/转牌/河牌轮次推进 8.Showdown牌力比较 9.AI决策 10.完整AI对局。测试要全面，覆蓋边界条件。
+
+# 2026-06-07 16:11:13.712202
++读取 server/game/texas/engine.go，理解德州扑克引擎的全部逻辑，然后创建 server/game/texas/engine_test.go，写完整的单元测试覆盖：1.Deck构建 2.引擎Init 3.发牌DealCards 4.盲注逻辑 5.下注Call/Raise/All-in 6.弃牌Fold 7.翻牌/转牌/河牌轮次推进 8.Showdown牌力比较 9.AI决策 10.完整AI对局。测试要全面，覆蓋边界条件。
+
+# 2026-06-07 16:11:45.731384
++仔细阅读 server/game/texas/engine.go 里的德州扑克引擎代码，在 server/game/texas/engine_test.go 创建完整的单元测试。必须覆盖：1.Deck构建(52张) 2.New/Init初始化 3.DealCards发牌+盲注 4.下注Call 5.加注Raise 6.All-in 7.弃牌Fold 8.PreFlop→Flop→Turn→River→Showdown轮次推进 9.evalHand牌力评估 10.AIDecide 11.完整AI自动对局。写完后跑 go test ./game/texas/... -v 确认全部通过。
+
+# 2026-06-07 16:11:45.731487
++仔细阅读 server/game/texas/engine.go 里的德州扑克引擎代码，在 server/game/texas/engine_test.go 创建完整的单元测试。必须覆盖：1.Deck构建(52张) 2.New/Init初始化 3.DealCards发牌+盲注 4.下注Call 5.加注Raise 6.All-in 7.弃牌Fold 8.PreFlop→Flop→Turn→River→Showdown轮次推进 9.evalHand牌力评估 10.AIDecide 11.完整AI自动对局。写完后跑 go test ./game/texas/... -v 确认全部通过。
