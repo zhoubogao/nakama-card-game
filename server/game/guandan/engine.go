@@ -12,12 +12,13 @@ import (
 // ─── 掼蛋引擎 ───
 
 type Engine struct {
-	players     []string
-	partner     map[string]string // 搭档关系 (P0↔P2, P1↔P3)
-	phase       game.Phase
-	turnIdx     int
-	playerCards map[string]game.Cards
-	config      game.GameConfig
+	players        []string
+	partner        map[string]string // 搭档关系 (P0↔P2, P1↔P3)
+	phase          game.Phase
+	turnIdx        int
+	playerCards    map[string]game.Cards
+	config         game.GameConfig
+	bombMultiplier int64 // 炸弹倍率
 
 	gameOver bool
 	result   *game.GameResult
@@ -25,9 +26,10 @@ type Engine struct {
 
 func New() game.Game {
 	return &Engine{
-		playerCards: make(map[string]game.Cards),
-		partner:     make(map[string]string),
-		phase:       game.PhaseWaiting,
+		playerCards:    make(map[string]game.Cards),
+		partner:        make(map[string]string),
+		phase:          game.PhaseWaiting,
+		bombMultiplier: 1,
 	}
 }
 
@@ -51,8 +53,18 @@ func (e *Engine) Init(players []string, config game.GameConfig) error {
 	e.turnIdx = 0
 	e.phase = game.PhaseWaiting
 	e.gameOver = false
+	e.bombMultiplier = 1
 	e.playerCards = make(map[string]game.Cards)
 	return nil
+}
+
+// Partner 返回指定玩家的搭档。
+func (e *Engine) Partner(playerID string) (string, error) {
+	p, ok := e.partner[playerID]
+	if !ok {
+		return "", errors.New("player not found")
+	}
+	return p, nil
 }
 
 func (e *Engine) DealCards() error {
@@ -90,6 +102,20 @@ func (e *Engine) DealCards() error {
 	return nil
 }
 
+// isBomb 检查是否为炸弹（四张同点数的牌）
+func isBomb(cards game.Cards) bool {
+	if len(cards) != 4 {
+		return false
+	}
+	r := cards[0].Rank
+	for _, c := range cards[1:] {
+		if c.Rank != r {
+			return false
+		}
+	}
+	return true
+}
+
 func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 	if e.phase != game.PhasePlaying {
 		return &game.ActionResult{Valid: false, Message: "not in playing phase"}, nil
@@ -110,6 +136,11 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 		e.playerCards[action.PlayerID] = newHand
 		sort.Sort(newHand)
 
+		// 炸弹加成
+		if isBomb(cards) {
+			e.bombMultiplier *= 2
+		}
+
 		if len(newHand) == 0 {
 			// 一方打完，队伍获胜
 			pid := action.PlayerID
@@ -122,8 +153,9 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 				}
 			}
 			scores := map[string]int64{}
+			score := e.config.BaseScore * e.bombMultiplier
 			for _, w := range winners {
-				scores[w] = e.config.BaseScore
+				scores[w] = score
 			}
 			e.phase = game.PhaseResult
 			e.gameOver = true
