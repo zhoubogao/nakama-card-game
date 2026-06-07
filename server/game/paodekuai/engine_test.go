@@ -242,10 +242,11 @@ func TestTurnAfterPlayOrder(t *testing.T) {
 	cfg := game.GameConfig{BaseScore: 1}
 	e.Init(players, cfg)
 
+	// Give player A more than one card so the hand does not become empty after playing one.
 	e.playerCards = map[string]game.Cards{
-		"A": game.Cards{game.NewCard(game.Spade, game.Rank4)},
-		"B": game.Cards{game.NewCard(game.Heart, game.Rank5)},
-		"C": game.Cards{game.NewCard(game.Club, game.Rank6)},
+		"A": {game.NewCard(game.Spade, game.Rank4), game.NewCard(game.Heart, game.Rank5)},
+		"B": {game.NewCard(game.Club, game.Rank5)},
+		"C": {game.NewCard(game.Diamond, game.Rank6)},
 	}
 	e.phase = game.PhasePlaying
 	e.turnIdx = 0
