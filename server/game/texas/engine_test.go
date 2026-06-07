@@ -312,22 +312,52 @@ func TestRoundProgression(t *testing.T) {
 }
 
 func TestEvalHand(t *testing.T) {
-	deck := buildDeck()
-
-	// five distinct cards
-	distinct := deck[:5]
-	score := evalHand(distinct)
-	if score != 50 { // 1*1*10 each = 10, 5 cards => 50
-		t.Fatalf("distinct hand score expected 50 got %d", score)
+	// 高牌 (无对、无顺、无同花)
+	highCard := game.Cards{
+		game.NewCard(game.Spade, game.Rank3),
+		game.NewCard(game.Heart, game.Rank5),
+		game.NewCard(game.Club, game.Rank7),
+		game.NewCard(game.Diamond, game.Rank9),
+		game.NewCard(game.Spade, game.RankJ),
+	}
+	// 一对
+	pair := game.Cards{
+		game.NewCard(game.Spade, game.Rank4),
+		game.NewCard(game.Heart, game.Rank4),
+		game.NewCard(game.Club, game.Rank6),
+		game.NewCard(game.Diamond, game.Rank8),
+		game.NewCard(game.Spade, game.Rank10),
+	}
+	// 顺子 4-5-6-7-8
+	straight := game.Cards{
+		game.NewCard(game.Heart, game.Rank4),
+		game.NewCard(game.Spade, game.Rank5),
+		game.NewCard(game.Club, game.Rank6),
+		game.NewCard(game.Diamond, game.Rank7),
+		game.NewCard(game.Spade, game.Rank8),
+	}
+	// 同花 (不是顺子)
+	flush := game.Cards{
+		game.NewCard(game.Spade, game.Rank2),
+		game.NewCard(game.Spade, game.Rank4),
+		game.NewCard(game.Spade, game.Rank6),
+		game.NewCard(game.Spade, game.Rank8),
+		game.NewCard(game.Spade, game.Rank10),
 	}
 
-	// one pair (rank3 from different suits)
-	// deck[0] is Spade Rank3, deck[13] is (probably) Heart Rank3
-	pairHand := game.Cards{deck[0], deck[13], deck[1], deck[2], deck[3]}
-	score2 := evalHand(pairHand)
-	// pair (cnt=2) => 2*2*10 = 40, three singles => 3*1*10 = 30 -> total 70
-	if score2 != 70 {
-		t.Fatalf("pair hand score expected 70 got %d", score2)
+	highScore := evalHand(highCard)
+	pairScore := evalHand(pair)
+	straightScore := evalHand(straight)
+	flushScore := evalHand(flush)
+
+	if highScore >= pairScore {
+		t.Fatalf("高牌 %d 应小于一对 %d", highScore, pairScore)
+	}
+	if pairScore >= straightScore {
+		t.Fatalf("一对 %d 应小于顺子 %d", pairScore, straightScore)
+	}
+	if straightScore >= flushScore {
+		t.Fatalf("顺子 %d 应小于同花 %d", straightScore, flushScore)
 	}
 }
 
