@@ -139,7 +139,8 @@ func (e *Engine) computeResult() {
 			continue
 		}
 		playerOx := e.oxTypes[pid]
-		bankerWins := compareOx(bankerOx, playerOx) > 0
+		// 平局时庄家胜
+		bankerWins := compareOx(bankerOx, playerOx) >= 0
 		multiplier := int64(e.bids[pid])
 		if multiplier == 0 {
 			multiplier = 1
@@ -202,7 +203,7 @@ func compareOx(a, b string) int {
 	return 0
 }
 
-// calcOxType 根据5张手牌计算牛牛牌型（修复牛牛判定）
+// calcOxType 根据5张手牌计算牛牛牌型
 func calcOxType(hand game.Cards) string {
 	if len(hand) != 5 {
 		return "无牛"
@@ -219,10 +220,10 @@ func calcOxType(hand game.Cards) string {
 		return "五花牛"
 	}
 
-	// 炸弹牛：四张点数相同
+	// 炸弹牛：四张点数相同的牌（根据牌面点数）
 	rankCount := make(map[int]int)
 	for _, c := range hand {
-		rankCount[cardValue(c)]++
+		rankCount[int(c.Rank)]++
 	}
 	for _, cnt := range rankCount {
 		if cnt == 4 {

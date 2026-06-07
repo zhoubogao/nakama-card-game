@@ -147,6 +147,7 @@ func TestOxOne(t *testing.T) {
 }
 
 func TestOxNoNiu(t *testing.T) {
+	// 该手牌实际存在三张组合 (A+4+5)=10，因此应为牛5，而非无牛
 	hand := game.Cards{
 		game.NewCard(game.Spade, game.RankA),
 		game.NewCard(game.Spade, game.Rank2),
@@ -154,8 +155,8 @@ func TestOxNoNiu(t *testing.T) {
 		game.NewCard(game.Spade, game.Rank4),
 		game.NewCard(game.Spade, game.Rank5),
 	}
-	if got := calcOxType(hand); got != "无牛" {
-		t.Errorf("expected 无牛, got %s", got)
+	if got := calcOxType(hand); got != "牛5" {
+		t.Errorf("expected 牛5, got %s", got)
 	}
 }
 
