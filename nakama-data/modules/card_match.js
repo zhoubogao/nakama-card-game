@@ -1,7 +1,7 @@
 // Nakama JavaScript Runtime — Card Game Match Handler
 // Nakama JS runtime 使用 Goja 引擎
 
-var InitModule = function(ctx, logger, nk, initializer) {
+function InitModule(ctx, logger, nk, initializer) {
     logger.info("🎴 Card Game JS Runtime initializing...");
 
     // 注册斗地主 match handler
@@ -86,7 +86,7 @@ var InitModule = function(ctx, logger, nk, initializer) {
     });
     
     logger.info("🎴 Card Game JS Runtime ready!");
-};
+}
 
 // ---- 游戏逻辑 ----
 
@@ -214,3 +214,5 @@ function broadcastState(dispatcher, state) {
     dispatcher.broadcastMessage(0, msg, null, null, true);
 }
 
+// 显式导出 InitModule 到全局作用域，确保 Nakama 能够加载模块
+global.InitModule = InitModule;
