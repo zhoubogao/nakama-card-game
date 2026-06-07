@@ -19,13 +19,13 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 #lobby{flex:1;display:flex;flex-direction:column;align-items:center;padding:24px 12px}
 #lobby h2{font-size:20px;color:#ffd740;margin-bottom:12px}
 .games{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-bottom:24px}
-.game-card{background:#1b5e20;border:2px solid #4caf50;border-radius:12px;padding:20px 14px;width:140px;text-align:center;cursor:pointer;transition:.2s}
+.game-card{background:#1b5e20;border:2px solid #4caf50;border-radius:12px;padding:20px 14px;width:140px;text-align:center;cursor:pointer;transition:.2s;touch-action:manipulation}
 .game-card:hover{background:#2e7d32;border-color:#81c784;transform:translateY(-4px)}
 .game-card .icon{font-size:36px}
 .game-card .name{font-size:16px;font-weight:bold;margin:6px 0}
 .game-card .info{font-size:11px;color:#a5d6a7}
 .mode-switch{margin:12px 0 20px;display:flex;gap:8px}
-.mode-switch button{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:bold}
+.mode-switch button{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:bold;touch-action:manipulation}
 .mode-switch .active{background:#ffd740;color:#000}
 .mode-switch button:not(.active){background:#333;color:#fff}
 .leaderboard{width:100%;max-width:500px;background:#0d3d22;border-radius:12px;padding:16px;margin-top:8px}
@@ -38,8 +38,9 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 /* Table area */
 #table{flex:1;display:none;position:relative;background:radial-gradient(ellipse at center,#0d5e2e,#0a2a1a);min-height:500px;overflow:hidden}
 #table-top{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#0d3d22;z-index:2}
-#table-top button{background:#c62828;color:#fff;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:13px}
+#table-top button{background:#c62828;color:#fff;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:13px;touch-action:manipulation}
 #match-info{font-size:14px;color:#ffcc80}
+#table-gold{font-size:14px;color:#ffab40;margin-left:8px}
 .game-table{display:none;position:relative;flex-direction:column;height:100%}
 .game-table.active{display:flex}
 
@@ -57,7 +58,7 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 #last-play-info{font-size:14px;color:#ffcc80;margin-top:8px}
 #phase-msg{font-size:16px;color:#fff;margin-top:6px}
 #my-hand{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);display:flex;gap:1px;flex-wrap:nowrap;touch-action:manipulation}
-.hand-card{width:46px;height:68px;background:#fff;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition:.15s;border:2px solid #ddd;flex-shrink:0}
+.hand-card{width:46px;height:68px;background:#fff;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition:.15s;border:2px solid #ddd;flex-shrink:0;touch-action:manipulation}
 .hand-card:hover{transform:translateY(-6px)}
 .hand-card.sel{transform:translateY(-20px);border-color:#ffd740;box-shadow:0 4px 12px rgba(255,215,0,.5)}
 .hand-card.red{color:#d32f2f}.hand-card.black{color:#212121}.hand-card.joker{background:#fff9c4}
@@ -65,13 +66,19 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .act-btn{padding:10px 22px;border:none;border-radius:8px;font-size:15px;font-weight:bold;cursor:pointer;transition:.2s;touch-action:manipulation}
 #play-btn{background:#4caf50;color:#fff}#play-btn:hover{background:#66bb6a}
 #pass-btn{background:#ef5350;color:#fff}#pass-btn:hover{background:#f44336}
-.bid-btn{background:#ff9800;color:#fff;padding:8px 14px;border:none;border-radius:6px;cursor:pointer;margin:0 4px;font-size:14px}
+.bid-btn{background:#ff9800;color:#fff;padding:8px 14px;border:none;border-radius:6px;cursor:pointer;margin:0 4px;font-size:14px;touch-action:manipulation}
 
 /* Texas */
 #texas-table{flex-direction:column;align-items:center;justify-content:space-between;padding:20px}
 .texas-community{display:flex;gap:8px;margin:12px 0}
 .texas-community .card-slot{width:50px;height:70px;border-radius:6px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;transition:.3s}
 .texas-community .card-slot.revealed{background:#fff;color:#212121;font-weight:bold}
+.texas-community .card-slot.pending-reveal{background:#aaa;color:#fff}
+.pending-reveal.flipping{animation: cardFlipIn 0.5s ease-out forwards}
+@keyframes cardFlipIn {
+  0%{transform:perspective(400px) rotateY(90deg) scale(0.8); opacity:0}
+  100%{transform:perspective(400px) rotateY(0deg) scale(1); opacity:1; background:#fff; color:#212121; font-weight:bold}
+}
 .pot-area{font-size:16px;margin:8px 0;color:#ffd740}
 .texas-players{display:flex;justify-content:space-around;width:100%;margin:10px 0}
 .texas-player{text-align:center;min-width:80px}
@@ -92,6 +99,12 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .zjh-player .cards{display:flex;gap:4px;justify-content:center;margin:4px 0}
 .zjh-player .cards div{width:40px;height:52px;border-radius:4px;background:#fff;color:#212121;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px}
 .zjh-player .cards div.hidden{background:#aaa;color:#fff}
+.zjh-player.flashed .cards div{animation: flashCard 0.6s ease-in-out}
+@keyframes flashCard {
+  0%{transform:scale(1); box-shadow:0 0 0px gold}
+  50%{transform:scale(1.2); box-shadow:0 0 15px gold}
+  100%{transform:scale(1); box-shadow:0 0 0px gold}
+}
 .zjh-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
 .zjh-controls button{padding:8px 14px;border:none;border-radius:6px;cursor:pointer;font-weight:bold;touch-action:manipulation}
 .zjh-info{color:#c8e6c9;font-size:13px;text-align:center}
@@ -101,15 +114,36 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 #result-box{background:#1a237e;padding:30px;border-radius:16px;text-align:center;max-width:300px}
 #result-box h2{font-size:30px;margin-bottom:10px}
 #result-box p{font-size:14px;color:#bdbdbd;margin-bottom:16px}
-#result-box button{padding:10px 28px;font-size:16px;background:#ffd740;border:none;border-radius:8px;cursor:pointer}
+#result-box button{padding:10px 28px;font-size:16px;background:#ffd740;border:none;border-radius:8px;cursor:pointer;touch-action:manipulation}
+
+/* Spring special effect */
+#result-box.spring-text h2{color:#ffeb3b; text-shadow:0 0 8px #ffeb3b}
+#result-box.anti-spring-text h2{color:#ff5252; text-shadow:0 0 8px #ff5252}
 
 /* Confetti */
 .confetti-wrapper{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:200;overflow:hidden}
 .confetti-piece{position:absolute;width:10px;height:10px;animation:confetti-fall linear forwards;border-radius:2px}
 @keyframes confetti-fall{0%{transform:translateY(0) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+
+/* Screen shake effect for sound simulate */
+body.shake{animation: shake 0.4s ease-in-out}
+@keyframes shake {
+  0%{transform:translate(0)}
+  20%{transform:translate(-4px,2px)}
+  40%{transform:translate(4px,-2px)}
+  60%{transform:translate(-2px,4px)}
+  80%{transform:translate(2px,-4px)}
+  100%{transform:translate(0)}
+}
+
+/* Streak bar */
+#streak{position:fixed;bottom:0;left:0;right:0;background:#1b1b1b;color:#ffd740;text-align:center;padding:6px 8px;font-size:14px;z-index:80;box-shadow:0 -2px 6px rgba(0,0,0,0.4)}
+
 @media(max-width:600px){
   .hand-card{width:38px;height:56px;font-size:12px}
   .game-card{width:110px;padding:12px 8px}
+  .act-btn, .bid-btn, .zjh-controls button, .texas-controls button{min-width:48px;min-height:48px;font-size:14px}
+  #actions{gap:6px; bottom:20px}
 }
 </style>
 </head>
@@ -136,7 +170,7 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
     <div class="leaderboard" id="leaderboard"></div>
   </div>
   <div id="table">
-    <div id="table-top"><button onclick="backToLobby()">← 离开</button><span id="match-info"></span></div>
+    <div id="table-top"><button onclick="backToLobby()">← 离开</button><span id="match-info"></span><span id="table-gold">💰0</span></div>
     <div id="ddz-table" class="game-table">
       <div id="opp1" class="opp-area"><div class="name">🤖 AI2</div><div class="remain" id="r1"></div><div class="played" id="p1"></div></div>
       <div id="opp2" class="opp-area"><div class="name">🤖 AI3</div><div class="remain" id="r2"></div><div class="played" id="p2"></div></div>
@@ -158,6 +192,7 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
     </div>
   </div>
 </div>
+<div id="streak">🔥 连胜：<span id="streak-value">0</span></div>
 <div id="result-overlay"><div id="result-box"><h2 id="result-title"></h2><p id="result-score"></p><button onclick="backToLobby()">返回大厅</button></div></div>
 
 <script>
@@ -165,8 +200,23 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 let mode='solo';
 let gold=parseInt(localStorage.getItem('gold')||'1000');
 let currentGame='';
-function updateGold(amount){gold+=amount;if(gold<0)gold=0;localStorage.setItem('gold',gold);document.getElementById('gold').textContent=gold;}
-function setMode(m){mode=m;document.getElementById('mode-solo').className=(m==='solo'?'active':'');document.getElementById('mode-online').className=(m==='online'?'active':'');document.getElementById('status').textContent=m==='solo'?'🎮 单人模式':'🌐 联网模式';}
+let streak = parseInt(localStorage.getItem('streak')||'0');
+document.getElementById('streak-value').textContent = streak;
+function updateGold(amount){
+  gold+=amount;
+  if(gold<0)gold=0;
+  localStorage.setItem('gold',gold);
+  document.getElementById('gold').textContent=gold;
+  const tg = document.getElementById('table-gold');
+  if(tg) tg.textContent = '💰'+gold;
+}
+updateGold(0); // init table-gold
+function setMode(m){
+  mode=m;
+  document.getElementById('mode-solo').className=(m==='solo'?'active':'');
+  document.getElementById('mode-online').className=(m==='online'?'active':'');
+  document.getElementById('status').textContent=m==='solo'?'🎮 单人模式':'🌐 联网模式';
+}
 document.getElementById('gold').textContent = gold;
 
 // ═══ LEADERBOARD ═══
@@ -196,6 +246,13 @@ function renderLeaderboard(){
   document.getElementById('leaderboard').innerHTML=html;
 }
 renderLeaderboard();
+
+// streak update
+function updateStreak(win){
+  if(win){ streak++; } else { streak=0; }
+  localStorage.setItem('streak',streak);
+  document.getElementById('streak-value').textContent = streak;
+}
 
 // ═══ DOUDIZHU ═══
 const R={R3:3,R4:4,R5:5,R6:6,R7:7,R8:8,R9:9,R10:10,RJ:11,RQ:12,RK:13,RA:14,R2:15,SJ:16,BJ:17};
@@ -227,12 +284,12 @@ function aiBeat(hand,last){const h=hist(hand);if(last.t===HT.SINGLE||last.t===HT
 
 let engine, myHand=[], selected=[];
 const myId='me', aiIds=['ai1','ai2'];
-function initEngine(){return{players:[myId,...aiIds],hands:{},deck:[],bottom:[],landlord:'',turn:'',lastPlay:null,lastPlayer:'',passCount:0,phase:PH.WAITING,baseScore:1,scores:{},bids:{},currentBid:0,bidWinner:'',seenBids:0};}
+function initEngine(){return{players:[myId,...aiIds],hands:{},deck:[],bottom:[],landlord:'',turn:'',lastPlay:null,lastPlayer:'',passCount:0,phase:PH.WAITING,baseScore:1,scores:{},bids:{},currentBid:0,bidWinner:'',seenBids:0,playerPlayed:{}};}
 function dealCards(e){
   e.deck=buildDeck();shuffle(e.deck);e.hands={};for(const p of e.players)e.hands[p]=[];
   for(let i=0;i<17;i++){e.hands[e.players[0]].push(e.deck[i]);e.hands[e.players[1]].push(e.deck[17+i]);e.hands[e.players[2]].push(e.deck[34+i]);}
   e.bottom=e.deck.slice(51);for(const p of e.players)e.hands[p].sort((a,b)=>a.r-b.r);
-  e.turn=e.players[Math.floor(Math.random()*3)];e.phase=PH.BIDDING;e.currentBid=0;e.seenBids=0;e.bids={};e.lastPlay=null;e.lastPlayer='';e.passCount=0;
+  e.turn=e.players[Math.floor(Math.random()*3)];e.phase=PH.BIDDING;e.currentBid=0;e.seenBids=0;e.bids={};e.lastPlay=null;e.lastPlayer='';e.passCount=0;e.playerPlayed={};
 }
 function handleAction(e,action){
   if(action.type==='bid')return handleBid(e,action);
@@ -261,6 +318,7 @@ function handlePlay(e,a){
   const ht=classify(cards);if(ht===HT.INVALID)return{valid:false,msg:'无效牌型'};
   if(e.lastPlay&&e.lastPlayer!==a.pid){if(!canBeat(cards,ht,e.lastPlay.cards,e.lastPlay.type))return{valid:false,msg:'打不过'};}
   e.hands[a.pid]=tmp;e.lastPlay={cards,type:ht};e.lastPlayer=a.pid;e.passCount=0;
+  e.playerPlayed[a.pid]=true;
   if(tmp.length===0){e.phase=PH.RESULT;e.winner=a.pid;const il=a.pid===e.landlord;
     for(const p of e.players)e.scores[p]=il?(p===e.landlord?2*e.baseScore:-e.baseScore):(p!==e.landlord?e.baseScore:-2*e.baseScore);
     return{valid:true,gameOver:true};
@@ -337,18 +395,22 @@ function onBiddingDone(){
 }
 function showDoudizhuResult(){
   const win = engine && engine.winner === myId;
-  const detail = engine ? '得分: '+(engine.scores[myId]||0)+(engine.landlord===myId?' (地主)':' (农民)') : '';
+  let detail = engine ? '得分: '+(engine.scores[myId]||0)+(engine.landlord===myId?' (地主)':' (农民)') : '';
+  // spring / anti-spring detection
+  let spring = false, antiSpring = false;
+  if(engine){
+    const landlord = engine.landlord;
+    const ai0 = aiIds[0], ai1 = aiIds[1];
+    const p = engine.playerPlayed||{};
+    if(engine.winner === landlord && !p[ai0] && !p[ai1]) spring = true;
+    if(engine.winner !== landlord && !p[landlord]) antiSpring = true;
+  }
+  const box = document.getElementById('result-box');
+  box.classList.remove('spring-text','anti-spring-text');
+  if(spring){ detail += '  🌸春天！'; box.classList.add('spring-text'); }
+  if(antiSpring){ detail += '  ⚡反春天！'; box.classList.add('anti-spring-text'); }
+  if(win && detail.indexOf('春天')>=0) triggerShake();
   showResult('doudizhu', win, detail);
-}
-function startDoudizhuGame(){
-  currentGame='doudizhu';
-  document.getElementById('lobby').style.display='none';
-  document.getElementById('table').style.display='block';
-  document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
-  document.getElementById('ddz-table').classList.add('active');
-  document.getElementById('match-info').textContent='斗地主 - 单人 vs AI';
-  engine=initEngine();dealCards(engine);myHand=engine.hands[myId].map(cardStr);selected=[];
-  updateDoudizhuUI();runAI();
 }
 
 // ═══ TEXAS HOLD'EM ═══
@@ -385,7 +447,9 @@ function initTexas(){
     roundOver: false,
     smallBlind: 5,
     bigBlind: 10,
-    initialPlayerChips: 1000
+    initialPlayerChips: 1000,
+    animating: false,
+    revealFrom: 0
   };
   shuffle(texas.deck);
   let names = ['你','AI-1','AI-2'];
@@ -457,21 +521,61 @@ function texasAllEqual(){
   return texas.players.every(p=>p.folded||p.allIn||p.bet===target);
 }
 function texasAdvancePhase(){
+  if(texas.animating) return;
+  const prevLen = texas.community.length;
+  let targetPhase;
   if(texas.phase==='preflop'){
-    texas.phase='flop';
-    texas.community.push(texas.deck.pop(),texas.deck.pop(),texas.deck.pop());
+    targetPhase='flop';
+    texas.community.push(texas.deck.pop(), texas.deck.pop(), texas.deck.pop());
   }else if(texas.phase==='flop'){
-    texas.phase='turn';
+    targetPhase='turn';
     texas.community.push(texas.deck.pop());
   }else if(texas.phase==='turn'){
-    texas.phase='river';
+    targetPhase='river';
     texas.community.push(texas.deck.pop());
-  }else if(texas.phase==='river'){
-    texas.phase='showdown';
+  }else{
+    targetPhase='showdown';
   }
-  texas.currentPlayerIdx = 0;
-  texas.currentBet = 0;
-  texas.players.forEach(p=>p.bet=0);
+  texas.phase = targetPhase;
+  texas.animating = true;
+  renderTexasUI(prevLen);
+  animateTexasReveal(prevLen, ()=>{
+    texas.animating = false;
+    texas.currentPlayerIdx = 0;
+    texas.currentBet = 0;
+    texas.players.forEach(p=>p.bet=0);
+    if(texas.phase==='showdown'){ texasEndRound(); renderTexasUI(); return; }
+    renderTexasControls();
+    autoTexasActionIfNeeded();
+  });
+}
+function animateTexasReveal(fromIndex, done){
+  const commDiv = document.getElementById('texas-community');
+  if(!commDiv){ done(); return; }
+  const slots = Array.from(commDiv.children);
+  let pending = [];
+  for(let i=fromIndex; i<texas.community.length; i++){
+    pending.push(i);
+  }
+  function revealNext(){
+    if(!pending.length){ if(done) done(); return; }
+    const idx = pending.shift();
+    const slot = slots[idx];
+    if(!slot){ revealNext(); return; }
+    slot.classList.add('pending-reveal');
+    slot.textContent = '?';
+    requestAnimationFrame(()=>{
+      slot.textContent = cardToEmoji(texas.community[idx]);
+      slot.classList.add('flipping');
+      slot.addEventListener('animationend', function handler(){
+        slot.classList.remove('flipping','pending-reveal');
+        slot.classList.add('revealed');
+        slot.removeEventListener('animationend',handler);
+        revealNext();
+      },{once:true});
+    });
+  }
+  revealNext();
 }
 function texasEndRound(){
   let active = texas.players.filter(p=>!p.folded);
@@ -489,11 +593,7 @@ function autoTexasActionIfNeeded(){
   if(texas.phase === 'showdown'){ texasEndRound(); renderTexasUI(); return; }
   function endRoundCheck(){
     if(texas.players.filter(p=>!p.folded).length === 1 || texasAllEqual()){
-      texasAdvancePhase();
-      if(texas.phase === 'showdown'){ texasEndRound(); renderTexasUI(); return; }
-      renderTexasUI();
-      if(texas.currentPlayerIdx === 0) renderTexasControls();
-      else autoTexasActionIfNeeded();
+      texasAdvancePhase(); // will handle animation and further actions
       return;
     }
   }
@@ -517,13 +617,22 @@ function autoTexasActionIfNeeded(){
   texasNextPlayer();
   endRoundCheck();
 }
-function renderTexasUI(){
+function renderTexasUI(revealFrom){
   let comm = document.getElementById('texas-community');
   comm.innerHTML = '';
   for(let i=0;i<5;i++){
     let div = document.createElement('div'); div.className = 'card-slot';
-    if(i < texas.community.length){ div.textContent = cardToEmoji(texas.community[i]); div.classList.add('revealed'); }
-    else div.textContent = '?';
+    if(i < texas.community.length){
+      if(revealFrom !== undefined && i >= revealFrom){
+        div.classList.add('pending-reveal');
+        div.textContent = '?';
+      }else{
+        div.textContent = cardToEmoji(texas.community[i]);
+        div.classList.add('revealed');
+      }
+    }else{
+      div.textContent = '?';
+    }
     comm.appendChild(div);
   }
   document.getElementById('texas-pot').textContent = texas.pot;
@@ -596,7 +705,8 @@ function initZJH(){
     deck,
     pot:0,
     currentBet:5,
-    turn:0
+    turn:0,
+    comparing: false
   };
   for(let i=0;i<3;i++) zjh.players[i].cards.push(deck.pop(),deck.pop(),deck.pop());
   zjh.players.forEach(p=>{ p.bet = 5; });
@@ -607,7 +717,7 @@ function initZJH(){
 function renderZJHUI(){
   let html = '';
   zjh.players.forEach((p,i)=>{
-    html += `<div class="zjh-player"><div class="name">${p.name} ${p.folded?'(弃牌)':''}</div><div class="cards">`;
+    html += `<div class="zjh-player" id="zjh-p-${i}"><div class="name">${p.name} ${p.folded?'(弃牌)':''}</div><div class="cards">`;
     if(p.folded || (!p.looked && i!==0)){
       for(let j=0;j<3;j++) html += '<div class="hidden">?</div>';
     }else{
@@ -617,7 +727,7 @@ function renderZJHUI(){
   });
   document.getElementById('zjh-players').innerHTML = html;
   document.getElementById('zjh-info').textContent = `底池:${zjh.pot} | 当前注:${zjh.currentBet} | 回合:${zjh.players[zjh.turn].name}`;
-  if(zjh.turn === 0){
+  if(zjh.turn === 0 && !zjh.comparing){
     let controls = '<button onclick="playZJH(\'look\')">看牌</button>';
     controls += '<button onclick="playZJH(\'call\')">跟注</button>';
     controls += '<button onclick="playZJH(\'raise\')">加注</button>';
@@ -634,12 +744,27 @@ function playZJH(action){
   else if(action === 'fold'){ p.folded = true; }
   else if(action === 'call'){ let cost = zjh.currentBet; if(cost > p.chips) cost = p.chips; p.chips -= cost; p.bet += cost; zjh.pot += cost; }
   else if(action === 'raise'){ let newBet = zjh.currentBet * 2; if(newBet > p.chips) newBet = p.chips; zjh.currentBet = newBet; p.chips -= newBet; p.bet += newBet; zjh.pot += newBet; }
-  else if(action === 'compare'){ zjhFinalize(); return; }
+  else if(action === 'compare'){ zjhCompareSequence(); return; }
   zjh.turn = (zjh.turn+1) % 3;
   renderZJHUI();
   autoZJH();
 }
+function zjhCompareSequence(){
+  if(zjh.comparing) return;
+  zjh.comparing = true;
+  const active = zjh.players.filter(p=>!p.folded);
+  active.forEach((p,i)=>{
+    const el = document.getElementById('zjh-p-'+zjh.players.indexOf(p));
+    if(el) el.classList.add('flashed');
+    setTimeout(()=>{ if(el) el.classList.remove('flashed'); }, 800);
+  });
+  setTimeout(()=>{
+    zjh.comparing = false;
+    zjhFinalize();
+  }, 1200);
+}
 function autoZJH(){
+  if(zjh.comparing) return;
   if(zjh.players.filter(p=>!p.folded).length <= 1){ zjhFinalize(); return; }
   let pid = zjh.turn; let p = zjh.players[pid];
   if(p.folded){ zjh.turn = (zjh.turn+1)%3; setTimeout(autoZJH,400); return; }
@@ -674,7 +799,12 @@ function zjhFinalize(){
 }
 
 // ═══ COMMON RESULT ═══
+function triggerShake(){
+  document.body.classList.add('shake');
+  setTimeout(()=> document.body.classList.remove('shake'), 500);
+}
 function showResult(game, win, detail=''){
+  updateStreak(win);
   recordResult(game, win);
   const titleEl = document.getElementById('result-title');
   const scoreEl = document.getElementById('result-score');
@@ -683,6 +813,7 @@ function showResult(game, win, detail=''){
   scoreEl.textContent = detail;
   document.getElementById('result-overlay').style.display = 'flex';
   if(win) spawnConfetti();
+  triggerShake();
 }
 function spawnConfetti(){
   const w = document.createElement('div'); w.className = 'confetti-wrapper';
