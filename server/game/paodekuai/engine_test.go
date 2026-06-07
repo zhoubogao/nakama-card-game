@@ -342,4 +342,11 @@ func TestAIGame(t *testing.T) {
 	if len(res.Winners) != 1 {
 		t.Errorf("expected 1 winner, got %d", len(res.Winners))
 	}
+	if len(res.Losers) != 2 {
+		t.Errorf("expected 2 losers, got %d", len(res.Losers))
+	}
+	winner := res.Winners[0]
+	if s, ok := res.Scores[winner]; !ok || s != cfg.BaseScore {
+		t.Fatalf("winner score wrong: want %d, got %v", cfg.BaseScore, s)
+	}
 }
