@@ -568,7 +568,7 @@ function cardToEmoji(c){
   else rankStr = '?';
   return suitChar + rankStr;
 }
-const TEXAS_RANK_NAMES = ['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺'];
+const TEXAS_RANK_NAMES = ['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺','皇家同花顺'];
 function initTexas(){
   texas = {
     deck: texasDeck(),
@@ -602,7 +602,7 @@ function initTexas(){
 }
 function getTexasHandRank(p){
   let all = [...p.hand, ...texas.community];
-  if(all.length < 5) return {type:-1,high:0};
+  if(all.length < 5) return {type:-1,high:0,name:''};
   function countRanks(cards){
     let cnt={};for(let c of cards){let r=c.rank;cnt[r]=(cnt[r]||0)+1;}
     return cnt;
@@ -621,15 +621,19 @@ function getTexasHandRank(p){
   for(let i=0;i<=uniqueRanks.length-5;i++){
     if(uniqueRanks[i]===uniqueRanks[i+4]+4){straight=true;break;}
   }
-  if(straight && flush) return {type:8,high:uniqueRanks[0]};
-  if(quads) return {type:7,high:quads};
-  if(triples.length && pairs.length) return {type:6,high:triples[0]};
-  if(flush) return {type:5,high:uniqueRanks[0]};
-  if(straight) return {type:4,high:uniqueRanks[0]};
-  if(triples.length) return {type:3,high:triples[0]};
-  if(pairs.length>=2) return {type:2,high:Math.max(...pairs)};
-  if(pairs.length) return {type:1,high:pairs[0]};
-  return {type:0,high:uniqueRanks[0]};
+  if(straight && flush) {
+    const royalRanks = [14,13,12,11,10];
+    const isRoyal = uniqueRanks.length>=5 && royalRanks.every(r=>uniqueRanks.includes(r));
+    return {type:isRoyal?9:8, high:uniqueRanks[0], name:isRoyal?'皇家同花顺':'同花顺'};
+  }
+  if(quads) return {type:7,high:quads,name:'四条'};
+  if(triples.length && pairs.length) return {type:6,high:triples[0],name:'葫芦'};
+  if(flush) return {type:5,high:uniqueRanks[0],name:'同花'};
+  if(straight) return {type:4,high:uniqueRanks[0],name:'顺子'};
+  if(triples.length) return {type:3,high:triples[0],name:'三条'};
+  if(pairs.length>=2) return {type:2,high:Math.max(...pairs),name:'两对'};
+  if(pairs.length) return {type:1,high:pairs[0],name:'一对'};
+  return {type:0,high:uniqueRanks[0],name:'高牌'};
 }
 function compareHands(a,b){
   let ra=getTexasHandRank(a),rb=getTexasHandRank(b);
@@ -653,6 +657,11 @@ function texasNextPlayer(){
 function texasAllEqual(){
   let target = texas.currentBet;
   return texas.players.every(p=>p.folded||p.allIn||p.bet===target);
+}
+function texasEndRoundCheck(){
+  if(texas.players.filter(p=>!p.folded).length === 1 || texasAllEqual()){
+    texasAdvancePhase();
+  }
 }
 function texasAdvancePhase(){
   if(texas.animating) return;
@@ -719,8 +728,8 @@ function texasEndRound(){
   let win = texas.players[0] === winner;
   let userRankObj = getTexasHandRank(texas.players[0]);
   let winnerRankObj = getTexasHandRank(winner);
-  let userRankText = userRankObj.type>=0 ? TEXAS_RANK_NAMES[userRankObj.type] : '未知';
-  let winnerRankText = winnerRankObj.type>=0 ? TEXAS_RANK_NAMES[winnerRankObj.type] : '未知';
+  let userRankText = userRankObj.type>=0 ? TEXAS_RANK_NAMES[userRankObj.type] || userRankObj.name : '未知';
+  let winnerRankText = winnerRankObj.type>=0 ? TEXAS_RANK_NAMES[winnerRankObj.type] || winnerRankObj.name : '未知';
   let detail = win ? `获得底池 ${texas.pot} 筹码` : '';
   detail += ` | 你的牌型: ${userRankText}`;
   if(!win) detail += ` | 对手牌型: ${winnerRankText}`;
@@ -731,12 +740,6 @@ function texasEndRound(){
 }
 function autoTexasActionIfNeeded(){
   if(texas.phase === 'showdown'){ texasEndRound(); renderTexasUI(); return; }
-  function endRoundCheck(){
-    if(texas.players.filter(p=>!p.folded).length === 1 || texasAllEqual()){
-      texasAdvancePhase();
-      return;
-    }
-  }
   let pid = texas.currentPlayerIdx;
   if(pid === 0){
     renderTexasControls();
@@ -755,7 +758,7 @@ function autoTexasActionIfNeeded(){
     texasFoldPlayer(pid);
   }
   texasNextPlayer();
-  endRoundCheck();
+  texasEndRoundCheck();
 }
 function renderTexasUI(revealFrom){
   let comm = document.getElementById('texas-community');
@@ -780,8 +783,13 @@ function renderTexasUI(revealFrom){
   playersDiv.innerHTML = '';
   texas.players.forEach((p,i)=>{
     let div = document.createElement('div'); div.className = 'texas-player';
+    let handType = '';
+    if(texas.phase==='showdown' && !p.folded){
+      handType = getTexasHandRank(p).name;
+    }
+    let extra = handType ? `<div style="font-size:11px;color:#ffd740">${handType}</div>` : '';
     div.innerHTML = `<div class="name">${p.name}</div><div class="chips">💰${p.chips}</div><div class="hole">`+
-      p.hand.map(c=>`<div class="${p.folded?'hidden':''}">${p.folded?'?':cardToEmoji(c)}</div>`).join('')+`</div><div class="status">${p.folded?'弃牌':p.allIn?'全下':(i===texas.currentPlayerIdx?'行动中':'')}</div>`;
+      p.hand.map(c=>`<div class="${p.folded?'hidden':''}">${p.folded?'?':cardToEmoji(c)}</div>`).join('')+`</div><div class="status">${p.folded?'弃牌':p.allIn?'全下':(i===texas.currentPlayerIdx?'行动中':'')}</div>${extra}`;
     playersDiv.appendChild(div);
   });
   document.getElementById('texas-info').textContent = '当前: ' + texas.phase;
@@ -794,14 +802,15 @@ function renderTexasControls(){
   if(texas.currentBet === p.bet) html += '<button onclick="texasCheck()">看牌</button>';
   else html += `<button onclick="texasCall()">跟注(${callAmt})</button>`;
   html += '<button onclick="texasRaise()">加注</button>';
-  html += '<button onclick="texasFoldPlayer(0)">弃牌</button>';
+  html += '<button onclick="texasFoldPlayerWrap(0)">弃牌</button>';
   html += '<button onclick="texasAllIn()">全下</button>';
   document.getElementById('texas-controls').innerHTML = html;
 }
-function texasCheck(){ texasNextPlayer(); autoTexasActionIfNeeded(); }
-function texasCall(){ texasBet(0, texas.currentBet); texasNextPlayer(); autoTexasActionIfNeeded(); }
-function texasRaise(){ let raiseTo = (texas.currentBet||10)*2; texasBet(0, raiseTo); texasNextPlayer(); autoTexasActionIfNeeded(); }
-function texasAllIn(){ texasBet(0, texas.players[0].chips); texasNextPlayer(); autoTexasActionIfNeeded(); }
+function texasCheck(){ texasNextPlayer(); texasEndRoundCheck(); autoTexasActionIfNeeded(); }
+function texasCall(){ texasBet(0, texas.currentBet); texasNextPlayer(); texasEndRoundCheck(); autoTexasActionIfNeeded(); }
+function texasRaise(){ let raiseTo = (texas.currentBet||10)*2; texasBet(0, raiseTo); texasNextPlayer(); texasEndRoundCheck(); autoTexasActionIfNeeded(); }
+function texasAllIn(){ texasBet(0, texas.players[0].chips); texasNextPlayer(); texasEndRoundCheck(); autoTexasActionIfNeeded(); }
+function texasFoldPlayerWrap(pid){ texasFoldPlayer(pid); texasNextPlayer(); texasEndRoundCheck(); autoTexasActionIfNeeded(); }
 
 // ═══ ZHAIJINHUA ═══
 let zjh = null;
@@ -933,6 +942,9 @@ function playZJHAI(action,pid){
   else setTimeout(autoZJH,400);
 }
 function zjhFinalize(){
+  // reveal all hands
+  zjh.players.forEach(p=>{ if(!p.folded) p.looked = true; });
+  renderZJHUI();
   let active = zjh.players.filter(p=>!p.folded);
   let winner = active[0];
   if(active.length > 1){
@@ -941,11 +953,14 @@ function zjhFinalize(){
   }
   winner.chips += zjh.pot;
   let win = (winner === zjh.players[0]);
-  let detail = win ? ('获得底池 '+zjh.pot+' 筹码') : '';
+  let detail = win ? ('获得底池 '+zjh.pot+' 筹码, 牌型: '+(zjhHandType(winner.cards).name)) : '';
+  if(!win && active.length>1){
+    detail = '对手牌型: '+zjhHandType(winner.cards).name;
+  }
   let delta = zjh.players[0].chips - 200;
   updateGold(delta);
   zjh.pot = 0;
-  showResult('zhaijinhua', win, detail);
+  setTimeout(()=>{ showResult('zhaijinhua', win, detail); }, 400);
 }
 
 // ═══ NIUNIU ═══
@@ -1037,7 +1052,7 @@ function niuniuBet(mul){
   renderNiuniuUI();
   setTimeout(()=>{
     recordResult('niuniu', win);
-    let detail = win?`你赢了${cost}金币`:`你输了${cost}金币`;
+    let detail = win?`你赢了${cost}金币，牌型：${pScore.name}`:`你输了${cost}金币，庄家牌型：${dScore.name}`;
     showResult('niuniu', win, detail);
   },500);
 }
@@ -1176,8 +1191,9 @@ function pkPlay(){
   pk.lastPlay={cards,type}; pk.lastPlayer='me'; pk.passCount=0; pkSelected=[];
   if(pk.hands['me'].length===0){
     let remain = pk.hands['ai1'].length+pk.hands['ai2'].length;
+    let multi = (pk.lastPlay && pk.lastPlay.type==='bomb') ? 2 : 1;
     let win=true; let detail=`你赢！剩余牌数${remain}`;
-    updateGold(remain*2);
+    updateGold(remain*2*multi);
     renderPKUI();
     showResult('paodekuai',win,detail);
     return;
@@ -1210,8 +1226,9 @@ function pkRunAI(){
       pk.lastPlay={cards:action.cards, type:pkClassify(action.cards)}; pk.lastPlayer=pid; pk.passCount=0;
       if(pk.hands[pid].length===0){
         let remain = pk.hands['me'].length;
+        let multi = (pk.lastPlay && pk.lastPlay.type==='bomb') ? 2 : 1;
         let win=false; let detail=`${pid}先走完，你剩${remain}张`;
-        updateGold(-remain*2);
+        updateGold(-remain*2*multi);
         renderPKUI();
         showResult('paodekuai',win,detail);
         return;
@@ -1235,7 +1252,6 @@ let gd = null;
 function gdDeck(){ 
   let d=[]; 
   for(let set=0;set<2;set++) for(let s=0;s<4;s++) for(let r=1;r<=13;r++) d.push({suit:s,rank:r,value:r<=10?r:10}); 
-  // 4 jokers for 108 cards
   for(let i=0;i<2;i++) d.push({suit:4, rank:16, value:10, joker:'small'});
   for(let i=0;i<2;i++) d.push({suit:4, rank:17, value:10, joker:'big'});
   return d; 
@@ -1279,6 +1295,44 @@ function gdAI(hand,last){
 function gdLead(hand){
   return [hand[0]];
 }
+function gdTribute(){
+  // simple tribute: count jokers per team
+  let teamUs = [gd.players[0], gd.players[1]]; // p0(you) + p1(ally)
+  let teamThem = [gd.players[2], gd.players[3]];
+  function countJokers(players){
+    let total = 0;
+    players.forEach(pid=>{
+      let hand = gd.hands[pid];
+      hand.forEach(c=>{ if(c.joker) total++; });
+    });
+    return total;
+  }
+  let usJokers = countJokers(teamUs);
+  let themJokers = countJokers(teamThem);
+  if(usJokers === themJokers) return; // no tribute
+  let fromTeam = usJokers > themJokers ? teamUs : teamThem;
+  let toTeam = usJokers > themJokers ? teamThem : teamUs;
+  // choose the player with most jokers in fromTeam as tribute giver
+  let giverId = fromTeam[0];
+  let maxJokers = 0;
+  fromTeam.forEach(pid=>{
+    let cnt = gd.hands[pid].filter(c=>c.joker).length;
+    if(cnt > maxJokers){ maxJokers = cnt; giverId = pid; }
+  });
+  // give one smallest non-joker card
+  let giverHand = gd.hands[giverId];
+  let candidates = giverHand.filter(c=>!c.joker).sort((a,b)=>a.rank-b.rank);
+  if(candidates.length===0) return;
+  let tributeCard = candidates[0];
+  // remove from giver
+  gd.hands[giverId] = gd.hands[giverId].filter(c=>c!==tributeCard);
+  // give to a random player in toTeam
+  let receiverId = toTeam[Math.floor(Math.random()*toTeam.length)];
+  gd.hands[receiverId].push(tributeCard);
+  gd.hands[receiverId].sort((a,b)=>a.rank-b.rank);
+  // show message
+  document.getElementById('match-info').textContent = '掼蛋 - 2v2团战 (贡牌完成)';
+}
 function startGuandanGame(){
   currentGame='guandan';
   document.getElementById('lobby').style.display='none';
@@ -1292,6 +1346,7 @@ function startGuandanGame(){
   gd.hands={}; for(let i=0;i<4;i++) gd.hands[gd.players[i]]=deck.slice(i*27,i*27+27);
   gd.hands['p0'].sort((a,b)=>a.rank-b.rank);
   gd.turn='p0'; gd.lastPlay=null; gd.lastPlayer=''; gd.passCount=0;
+  gdTribute(); // perform tribute before start
   renderGDUI();
 }
 function renderGDUI(){
@@ -1302,7 +1357,6 @@ function renderGDUI(){
   html+='<div style="margin:4px">🤖 对家剩牌: '+gd.hands['p2'].length+' / '+gd.hands['p3'].length+'</div>';
   html+='<div style="margin:4px">🤖 队友剩牌: '+gd.hands['p1'].length+'</div>';
   html+=`<div id="gd-last" style="color:#ffcc80;margin:6px">${gd.lastPlay?gd.lastPlayer+' 出 '+gd.lastPlay.cards.map(c=>gdCardToEmoji(c)).join(' '):''}</div>`;
-  // 逢人配提示
   let hasJoker = gd.hands['p0'].some(c=>c.joker);
   if(hasJoker) html+='<div style="color:#ffd740;margin:4px">逢人配：你有癞子可以替代任意牌组成更大牌型</div>';
   html+='<div id="gd-myhand" style="display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:8px"></div>';
