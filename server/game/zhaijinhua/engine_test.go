@@ -384,7 +384,10 @@ func TestAIDecide(t *testing.T) {
 	// verify that the returned action is of a known type and contains valid data
 	switch act.Type {
 	case game.ActionFold:
-		// fold can have empty or nil data
+		// fold does not require data, but AI may include an empty payload
+		if len(act.Data) > 0 {
+			t.Logf("fold action had non-empty data: %s", string(act.Data))
+		}
 	case game.ActionBet:
 		var d map[string]interface{}
 		if err := json.Unmarshal(act.Data, &d); err != nil {
