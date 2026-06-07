@@ -202,7 +202,7 @@ func compareOx(a, b string) int {
 	return 0
 }
 
-// calcOxType 根据5张手牌计算牛牛牌型
+// calcOxType 根据5张手牌计算牛牛牌型（修复牛牛判定）
 func calcOxType(hand game.Cards) string {
 	if len(hand) != 5 {
 		return "无牛"
@@ -234,43 +234,39 @@ func calcOxType(hand game.Cards) string {
 	for i, c := range hand {
 		vals[i] = cardValue(c)
 	}
-	ox := 0
-	bestOx := -1
-	found := false
+
+	bestOx := -1 // -1 表示尚未找到可凑组合
 	// 枚举三张组合
-	for i := 0; i < len(vals); i++ {
-		for j := i + 1; j < len(vals); j++ {
-			for k := j + 1; k < len(vals); k++ {
+	for i := 0; i < 5; i++ {
+		for j := i + 1; j < 5; j++ {
+			for k := j + 1; k < 5; k++ {
 				if (vals[i]+vals[j]+vals[k])%10 == 0 {
-					ox = (vals[(idxSum15(i,j,k))] + vals[(idxSum15(j,k,i))]) % 10 // 剩余两张
-					// actually compute correct remaining
-					_ = ox
-					// approach: compute sum of all, subtract three, easier:
-					total := 0
+					// 计算剩余两张之和的余数
+					sumRemain := 0
 					for idx := 0; idx < 5; idx++ {
 						if idx != i && idx != j && idx != k {
-							total += vals[idx]
+							sumRemain += vals[idx]
 						}
 					}
-					ox = total % 10
+					ox := sumRemain % 10
+					if ox == 0 {
+						// 牛牛是最佳情况，直接返回
+						return "牛牛"
+					}
+					// 记录最大余数（牛9 > 牛8 > ... > 牛1）
 					if ox > bestOx {
 						bestOx = ox
-						found = true
 					}
 				}
 			}
 		}
 	}
-	if !found {
-		return "无牛" // 无牛
-	}
-	if bestOx == 0 {
-		return "牛牛"
+
+	if bestOx == -1 {
+		return "无牛"
 	}
 	return "牛" + string('0'+byte(bestOx))
 }
-
-func idxSum15(a, b, c int) int { return a + b + c } // placeholder not used
 
 // cardValue 计算牛牛点数
 func cardValue(c game.Card) int {
