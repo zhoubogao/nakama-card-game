@@ -1,5 +1,14 @@
 # 棋牌大厅 — Nakama Go + Cocos Creator 4.0
 
+## 前置要求
+
+运行服务端测试需要安装 Go：
+- **macOS**：`brew install go`
+- **Linux**：下载官方安装包 https://go.dev/dl/ 或使用包管理器
+- **Windows**：下载安装包或通过 WSL 配置环境
+
+确认安装：`go version` 应正常输出版本号。
+
 ## 技术栈
 
 | 层 | 技术 | 语言 |
