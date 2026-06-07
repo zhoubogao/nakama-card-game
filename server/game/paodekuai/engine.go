@@ -103,9 +103,15 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 		if len(newHand) == 0 {
 			e.phase = game.PhaseResult
 			e.gameOver = true
+			losers := make([]string, 0, len(e.players)-1)
+			for _, p := range e.players {
+				if p != action.PlayerID {
+					losers = append(losers, p)
+				}
+			}
 			e.result = &game.GameResult{
 				Winners: []string{action.PlayerID},
-				Losers:  make([]string, 0),
+				Losers:  losers,
 				Scores:  map[string]int64{action.PlayerID: e.config.BaseScore},
 			}
 			return &game.ActionResult{Valid: true, NextTurn: "", GameOver: true}, nil
