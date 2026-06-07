@@ -1,41 +1,767 @@
-/**
- * 纯前端斗地主引擎
- * 使用字符串表示牌："S3","HA","BJ","SJ" 等
- * 所有状态均可 JSON 序列化
- */
+// ─── 将 Go 斗地主引擎翻译为纯 JavaScript (ES module) ───
 
-// ─── 常量与工具 ───
-const SUITS = ['S', 'H', 'D', 'C'];
-const RANK_STRINGS = ['3','4','5','6','7','8','9','10','J','Q','K','A','2'];
-const RANK_WEIGHT = Object.create(null);
-RANK_STRINGS.forEach((r, idx) => { RANK_WEIGHT[r] = idx + 3; }); // 3 起始
-RANK_WEIGHT['SJ'] = 16;
-RANK_WEIGHT['BJ'] = 17;
+// 常量定义
+const SUIT = {
+  SPADE: 0,
+  HEART: 1,
+  DIAMOND: 2,
+  CLUB: 3,
+  JOKER: 4,
+};
 
-const CARD_SORT_ORDER = { 'S':0, 'H':1, 'D':2, 'C':3, 'J':4 };
+const RANK = {
+  RANK3: 3,
+  RANK4: 4,
+  RANK5: 5,
+  RANK6: 6,
+  RANK7: 7,
+  RANK8: 8,
+  RANK9: 9,
+  RANK10: 10,
+  RANKJ: 11,
+  RANKQ: 12,
+  RANKK: 13,
+  RANKA: 14,
+  RANK2: 15,
+  SMALL_JOKER: 16,
+  BIG_JOKER: 17,
+};
 
-function getWeight(cardStr) {
-  if (cardStr === 'SJ') return 16;
-  if (cardStr === 'BJ') return 17;
-  // 第一个字符是花色
-  const rankPart = cardStr.substring(1);
-  return RANK_WEIGHT[rankPart] || 0;
+const HandType = {
+  INVALID: 0,
+  SINGLE: 1,
+  PAIR: 2,
+  TRIPLE: 3,
+  TRIPLE_PLUS_ONE: 4,
+  TRIPLE_PLUS_TWO: 5,
+  STRAIGHT: 6,           // 顺子 (≥5)
+  CONSECUTIVE_PAIRS: 7, // 连对 (≥3对)
+  AIRPLANE: 8,           // 飞机不带
+  AIRPLANE_WITH_WINGS: 9, // 飞机带翅膀（本次不支持）
+  BOMB: 10,             // 炸弹 (4张同点)
+  ROCKET: 11,           // 火箭 (双王)
+};
+
+const Phase = {
+  WAITING: 'waiting',
+  DEALING: 'dealing',
+  BIDDING: 'bidding',
+  PLAYING: 'playing',
+  RESULT: 'result',
+};
+
+// ─── 卡牌工具函数 ───
+
+function newCard(suit, rank) {
+  return { suit, rank };
 }
 
-function getRankStr(cardStr) {
-  if (cardStr === 'SJ') return 'SJ';
-  if (cardStr === 'BJ') return 'BJ';
-  return cardStr.substring(1);
+function cardString(card) {
+  if (card.rank === RANK.SMALL_JOKER) return 'SJ';
+  if (card.rank === RANK.BIG_JOKER) return 'BJ';
+  const suitChar = ['S', 'H', 'D', 'C'][card.suit] || 'J';
+  let rankStr;
+  const r = card.rank;
+  if (r >= 3 && r <= 9) rankStr = String(r);
+  else if (r === 10) rankStr = '10';
+  else if (r === 11) rankStr = 'J';
+  else if (r === 12) rankStr = 'Q';
+  else if (r === 13) rankStr = 'K';
+  else if (r === 14) rankStr = 'A';
+  else if (r === 15) rankStr = '2';
+  else rankStr = '?';
+  return suitChar + rankStr;
 }
+
+function cardsToStrings(cards) {
+  return cards.map(cardString);
+}
+
+function parseOneCard(str) {
+  if (str === 'SJ') return newCard(SUIT.JOKER, RANK.SMALL_JOKER);
+  if (str === 'BJ') return newCard(SUIT.JOKER, RANK.BIG_JOKER);
+  if (str.length < 2) throw new Error(`bad card: ${str}`);
+  const suitChar = str[0].toUpperCase();
+  const rankStr = str.substring(1);
+  let suit;
+  switch (suitChar) {
+    case 'S': suit = SUIT.SPADE; break;
+    case 'H': suit = SUIT.HEART; break;
+    case 'D': suit = SUIT.DIAMOND; break;
+    case 'C': suit = SUIT.CLUB; break;
+    default: throw new Error(`bad suit: ${suitChar}`);
+  }
+  let rank;
+  switch (rankStr) {
+    case '3': rank = RANK.RANK3; break;
+    case '4': rank = RANK.RANK4; break;
+    case '5': rank = RANK.RANK5; break;
+    case '6': rank = RANK.RANK6; break;
+    case '7': rank = RANK.RANK7; break;
+    case '8': rank = RANK.RANK8; break;
+    case '9': rank = RANK.RANK9; break;
+    case '10': rank = RANK.RANK10; break;
+    case 'J': rank = RANK.RANKJ; break;
+    case 'Q': rank = RANK.RANKQ; break;
+    case 'K': rank = RANK.RANKK; break;
+    case 'A': rank = RANK.RANKA; break;
+    case '2': rank = RANK.RANK2; break;
+    default: throw new Error(`bad rank: ${rankStr}`);
+  }
+  return newCard(suit, rank);
+}
+
+function parseCards(strs) {
+  return strs.map(parseOneCard);
+}
+
+function removeCards(hand, toRemove) {
+  const counts = {};
+  for (const card of hand) {
+    const key = cardString(card);
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  for (const card of toRemove) {
+    const key = cardString(card);
+    if (!counts[key]) return [null, false];
+    counts[key]--;
+  }
+  const result = [];
+  for (const card of hand) {
+    const key = cardString(card);
+    if (counts[key] > 0) {
+      result.push(card);
+      counts[key]--;
+    }
+  }
+  return [result, true];
+}
+
+function rankHistogram(cards) {
+  const h = {};
+  for (const card of cards) {
+    h[card.rank] = (h[card.rank] || 0) + 1;
+  }
+  return h;
+}
+
+function getMaxRank(cards) {
+  let max = 0;
+  for (const card of cards) {
+    if (card.rank > max) max = card.rank;
+  }
+  return max;
+}
+
+function compareRank(c1, c2) {
+  if (c1.rank > c2.rank) return 1;
+  if (c1.rank < c2.rank) return -1;
+  return 0;
+}
+
+// ─── 牌型判断 ───
+
+function isStraight(cards, n) {
+  if (n < 5) return false;
+  const h = rankHistogram(cards);
+  for (const count of Object.values(h)) {
+    if (count !== 1) return false;
+  }
+  const ranks = cards.map(c => c.rank).sort((a, b) => a - b);
+  // 不能含 2 或王
+  for (const r of ranks) {
+    if (r >= RANK.RANK2) return false;
+  }
+  for (let i = 1; i < ranks.length; i++) {
+    if (ranks[i] !== ranks[i - 1] + 1) return false;
+  }
+  return true;
+}
+
+function isConsecutivePairs(cards, n) {
+  if (n % 2 !== 0 || n < 6) return false;
+  const h = rankHistogram(cards);
+  for (const count of Object.values(h)) {
+    if (count !== 2) return false;
+  }
+  const ranks = Object.keys(h).map(Number).sort((a, b) => a - b);
+  for (const r of ranks) {
+    if (r >= RANK.RANK2) return false;
+  }
+  for (let i = 1; i < ranks.length; i++) {
+    if (ranks[i] !== ranks[i - 1] + 1) return false;
+  }
+  return ranks.length >= 3;
+}
+
+function isAirplane(cards, n) {
+  if (n % 3 !== 0 || n < 6) return false;
+  const h = rankHistogram(cards);
+  const triples = [];
+  for (const [rankStr, count] of Object.entries(h)) {
+    const r = Number(rankStr);
+    if (count >= 3) {
+      triples.push(r);
+    } else if (count > 0) {
+      return false; // 暂不支持带翅膀
+    }
+  }
+  if (triples.length < 2) return false;
+  triples.sort((a, b) => a - b);
+  for (let i = 1; i < triples.length; i++) {
+    if (triples[i] !== triples[i - 1] + 1) return false;
+  }
+  for (const r of triples) {
+    if (r >= RANK.RANK2) return false;
+  }
+  return true;
+}
+
+function classify(cards) {
+  const n = cards.length;
+
+  // 火箭
+  if (n === 2) {
+    const hasSJ = cards.some(c => c.rank === RANK.SMALL_JOKER);
+    const hasBJ = cards.some(c => c.rank === RANK.BIG_JOKER);
+    if (hasSJ && hasBJ) return HandType.ROCKET;
+  }
+
+  const rankCounts = rankHistogram(cards);
+  let maxCount = 0;
+  let diffRanks = 0;
+  for (const count of Object.values(rankCounts)) {
+    if (count > 0) {
+      diffRanks++;
+      if (count > maxCount) maxCount = count;
+    }
+  }
+
+  switch (n) {
+    case 1: return HandType.SINGLE;
+    case 2:
+      if (diffRanks === 1 && maxCount === 2) return HandType.PAIR;
+      break;
+    case 3:
+      if (diffRanks === 1 && maxCount === 3) return HandType.TRIPLE;
+      break;
+    case 4:
+      if (diffRanks === 1 && maxCount === 4) return HandType.BOMB;
+      if (diffRanks === 2 && maxCount === 3) return HandType.TRIPLE_PLUS_ONE;
+      break;
+    case 5:
+      if (diffRanks === 2 && maxCount === 3) return HandType.TRIPLE_PLUS_TWO;
+      if (isStraight(cards, n)) return HandType.STRAIGHT;
+      break;
+    case 6:
+      if (diffRanks === 2 && maxCount === 4) {
+        // 四带二暂不支持，按无效处理
+        return HandType.INVALID;
+      }
+      if (isConsecutivePairs(cards, n)) return HandType.CONSECUTIVE_PAIRS;
+      if (isStraight(cards, n)) return HandType.STRAIGHT;
+      break;
+    default:
+      if (isStraight(cards, n)) return HandType.STRAIGHT;
+      if (isConsecutivePairs(cards, n)) return HandType.CONSECUTIVE_PAIRS;
+      if (isAirplane(cards, n)) return HandType.AIRPLANE;
+      break;
+  }
+  return HandType.INVALID;
+}
+
+// ─── 大小比较 ───
+
+function canBeat(newCards, newType, oldCards, oldType) {
+  if (newType === HandType.ROCKET) return true;
+  if (oldType === HandType.ROCKET) return false;
+  if (newType === HandType.BOMB && oldType !== HandType.BOMB) return true;
+  if (newType === HandType.BOMB && oldType === HandType.BOMB) {
+    return getMaxRank(newCards) > getMaxRank(oldCards);
+  }
+  if (newType !== oldType) return false;
+  if (newCards.length !== oldCards.length) return false;
+  return getMaxRank(newCards) > getMaxRank(oldCards);
+}
+
+// ─── AI 逻辑 ───
+
+function findRankCards(hand, rank, count) {
+  const result = [];
+  for (const card of hand) {
+    if (card.rank === rank && result.length < count) {
+      result.push(card);
+    }
+  }
+  return result;
+}
+
+function findJokers(hand) {
+  const result = [];
+  for (const card of hand) {
+    if (card.rank === RANK.SMALL_JOKER || card.rank === RANK.BIG_JOKER) {
+      result.push(card);
+    }
+  }
+  if (result.length === 2) return result;
+  return [];
+}
+
+function findBomb(hand) {
+  const h = rankHistogram(hand);
+  for (const [rankStr, count] of Object.entries(h)) {
+    const r = Number(rankStr);
+    if (count === 4 && r !== RANK.SMALL_JOKER && r !== RANK.BIG_JOKER) {
+      return findRankCards(hand, r, 4);
+    }
+  }
+  return [];
+}
+
+function findLeadPlay(hand) {
+  const n = hand.length;
+  if (n === 1) return [hand[0]];
+  const h = rankHistogram(hand);
+  // 火箭
+  if (n === 2 && h[RANK.SMALL_JOKER] > 0 && h[RANK.BIG_JOKER] > 0) {
+    return hand.slice();
+  }
+  // 优先出对子
+  for (const [rankStr, count] of Object.entries(h)) {
+    const r = Number(rankStr);
+    if (count >= 2 && n > 2) {
+      return findRankCards(hand, r, 2);
+    }
+  }
+  // 出三张
+  for (const [rankStr, count] of Object.entries(h)) {
+    const r = Number(rankStr);
+    if (count >= 3) {
+      return findRankCards(hand, r, 3);
+    }
+  }
+  // 出最小的单张
+  return [hand[0]];
+}
+
+function aiBidScore(hand) {
+  let score = 0;
+  const h = rankHistogram(hand);
+  for (const count of Object.values(h)) {
+    if (count === 4) score += 3;
+  }
+  if (h[RANK.SMALL_JOKER] > 0 && h[RANK.BIG_JOKER] > 0) score += 4;
+  if ((h[RANK.RANK2] || 0) >= 2) score += 1;
+  if ((h[RANK.RANKA] || 0) >= 2) score += 1;
+  if (score >= 4) return 3;
+  if (score >= 2) return 2;
+  if (score >= 1) return 1;
+  return 0;
+}
+
+function findBestPlay(hand, lastPlay) {
+  const h = rankHistogram(hand);
+  const lastType = lastPlay.type;
+  const lastCards = lastPlay.cards;
+
+  const tryBomb = () => findBomb(hand); // 仅普通炸弹，不包含火箭
+
+  switch (lastType) {
+    case HandType.SINGLE:
+      for (const card of hand) {
+        if (card.rank > lastCards[0].rank) return [card];
+      }
+      return tryBomb();
+
+    case HandType.PAIR:
+      for (const [rankStr, count] of Object.entries(h)) {
+        const r = Number(rankStr);
+        if (count >= 2 && r > lastCards[0].rank) {
+          return findRankCards(hand, r, 2);
+        }
+      }
+      return tryBomb();
+
+    case HandType.TRIPLE:
+    case HandType.TRIPLE_PLUS_ONE:
+    case HandType.TRIPLE_PLUS_TWO:
+      for (const [rankStr, count] of Object.entries(h)) {
+        const r = Number(rankStr);
+        if (count >= 3 && r > lastCards[0].rank) {
+          return findRankCards(hand, r, 3);
+        }
+      }
+      return tryBomb();
+
+    case HandType.STRAIGHT:
+    case HandType.CONSECUTIVE_PAIRS:
+    case HandType.AIRPLANE:
+      return tryBomb();
+
+    case HandType.BOMB:
+      for (const [rankStr, count] of Object.entries(h)) {
+        const r = Number(rankStr);
+        if (count === 4 && r > lastCards[0].rank) {
+          return findRankCards(hand, r, 4);
+        }
+      }
+      if (h[RANK.SMALL_JOKER] > 0 && h[RANK.BIG_JOKER] > 0) {
+        return findJokers(hand);
+      }
+      return null;
+
+    case HandType.ROCKET:
+      return null; // 无人能压
+
+    default:
+      return null;
+  }
+}
+
+// ─── 引擎类 ───
+
+export default class DouDiZhuEngine {
+  constructor() {
+    this.players = [];
+    this.hands = {};
+    this.deck = [];
+    this.bottomCards = [];
+    this.landlord = null;
+    this.turn = null;
+    this.lastPlay = null;
+    this.lastPlayer = null;
+    this.passCount = 0;
+    this.phase = Phase.WAITING;
+    this.baseScore = 1;
+    this.scores = {};
+    this.bids = {};
+    this.currentBid = 0;
+    this.bidWinner = null;
+    this.seenBids = 0;
+    this.config = {};
+  }
+
+  init(players, config = {}) {
+    if (!Array.isArray(players) || players.length < 3) {
+      throw new Error(`斗地主需要 3 名玩家，当前 ${players ? players.length : 0} 人`);
+    }
+    this.players = players.slice(0, 3);
+    this.config = config;
+    this.baseScore = config.baseScore || 1;
+    this.scores = {};
+    this.bids = {};
+    for (const p of this.players) {
+      this.scores[p] = 0;
+      this.bids[p] = 0;
+    }
+    this.phase = Phase.DEALING;
+  }
+
+  deal() {
+    if (this.players.length < 3) throw new Error('尚未初始化足够的玩家');
+    this.deck = buildDeck();
+    shuffle(this.deck);
+
+    this.hands = {};
+    for (const p of this.players) {
+      this.hands[p] = [];
+    }
+
+    for (let i = 0; i < 17; i++) {
+      this.hands[this.players[0]].push(this.deck[i]);
+      this.hands[this.players[1]].push(this.deck[17 + i]);
+      this.hands[this.players[2]].push(this.deck[34 + i]);
+    }
+    this.bottomCards = this.deck.slice(51, 54);
+
+    // 手牌排序
+    for (const p of this.players) {
+      this.hands[p].sort((a, b) => {
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        return a.suit - b.suit;
+      });
+    }
+
+    // 随机叫地主起始玩家
+    const idx = Math.floor(Math.random() * 3);
+    this.turn = this.players[idx];
+    this.phase = Phase.BIDDING;
+    this.currentBid = 0;
+    this.seenBids = 0;
+    this.bidWinner = null;
+    this.lastPlay = null;
+    this.lastPlayer = null;
+    this.passCount = 0;
+    this.scores = {};
+    for (const p of this.players) {
+      this.scores[p] = 0;
+      this.bids[p] = 0;
+    }
+  }
+
+  handleAction(action) {
+    switch (action.type) {
+      case 'bid': return this._handleBid(action);
+      case 'play_cards': return this._handlePlayCards(action);
+      case 'pass': return this._handlePass(action);
+      case 'ready': return this._handleReady(action);
+      default: return { valid: false, message: 'unknown action type' };
+    }
+  }
+
+  getState() {
+    const remain = {};
+    for (const p of this.players) {
+      remain[p] = (this.hands[p] || []).length;
+    }
+    const state = {
+      phase: this.phase,
+      turn: this.turn,
+      remain,
+      landlord: this.landlord,
+      base_score: this.baseScore,
+      bottom_cards: this.bottomCards.map(cardString),
+      last_play: null,
+      players: this.players.slice(),
+    };
+    if (this.lastPlay) {
+      state.last_play = {
+        player: this.lastPlayer,
+        type: handTypeString(this.lastPlay.type),
+        cards: this.lastPlay.cards.map(cardString),
+      };
+    }
+    return state;
+  }
+
+  getSelfState(playerId) {
+    const hand = this.hands[playerId] || [];
+    return {
+      hand: hand.map(cardString),
+      score: this.scores[playerId] || 0,
+    };
+  }
+
+  aiDecide(playerId) {
+    const hand = this.hands[playerId] || [];
+    if (this.phase === Phase.BIDDING) {
+      const score = aiBidScore(hand);
+      return { type: 'bid', player_id: playerId, data: { score } };
+    }
+    // 出牌阶段
+    if (!this.lastPlay || this.lastPlayer === playerId) {
+      const best = findLeadPlay(hand);
+      return { type: 'play_cards', player_id: playerId, data: { cards: best.map(cardString) } };
+    }
+    const best = findBestPlay(hand, this.lastPlay);
+    if (best && best.length > 0) {
+      return { type: 'play_cards', player_id: playerId, data: { cards: best.map(cardString) } };
+    }
+    return { type: 'pass', player_id: playerId };
+  }
+
+  // ─── 内部方法 ───
+
+  _handleBid(action) {
+    if (this.phase !== Phase.BIDDING) return { valid: false, message: 'not in bidding phase' };
+    if (action.player_id !== this.turn) return { valid: false, message: 'not your turn to bid' };
+
+    let score = 0;
+    if (action.data && typeof action.data.score === 'number') {
+      score = action.data.score;
+    }
+    if (score < 0 || score > 3) return { valid: false, message: 'bid must be 0-3' };
+
+    this.bids[action.player_id] = score;
+    this.seenBids++;
+
+    if (score > this.currentBid) {
+      this.currentBid = score;
+      this.bidWinner = action.player_id;
+    }
+
+    // 最后一个叫牌且无人叫分，强制叫1分
+    if (this.seenBids >= 3 && this.currentBid === 0) {
+      this.currentBid = 1;
+      this.bidWinner = action.player_id;
+      this.bids[action.player_id] = 1;
+    }
+
+    if (this.seenBids >= 3) {
+      return this._finishBidding();
+    }
+
+    const idx = this.players.indexOf(action.player_id);
+    this.turn = this.players[(idx + 1) % 3];
+
+    return {
+      valid: true,
+      nextTurn: this.turn,
+      data: { bid: score, current_bid: this.currentBid },
+    };
+  }
+
+  _finishBidding() {
+    if (this.currentBid === 0) {
+      return {
+        valid: true,
+        message: 'no one bid, redeal',
+        data: { action: 'redeal' },
+      };
+    }
+
+    this.landlord = this.bidWinner;
+    this.baseScore = this.currentBid;
+    // 地主拿底牌
+    this.hands[this.landlord] = this.hands[this.landlord].concat(this.bottomCards);
+    this.hands[this.landlord].sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return a.suit - b.suit;
+    });
+    this.phase = Phase.PLAYING;
+    this.turn = this.landlord;
+    this.passCount = 0;
+    this.lastPlay = null;
+    this.lastPlayer = null;
+
+    return {
+      valid: true,
+      nextTurn: this.turn,
+      data: {
+        landlord: this.landlord,
+        bottom_cards: this.bottomCards.map(cardString),
+        base_score: this.baseScore,
+        phase: 'playing',
+      },
+    };
+  }
+
+  _handlePlayCards(action) {
+    if (this.phase !== Phase.PLAYING) return { valid: false, message: 'not in playing phase' };
+    if (action.player_id !== this.turn) return { valid: false, message: 'not your turn' };
+
+    let cards;
+    try {
+      cards = parseCards(action.data.cards);
+    } catch (e) {
+      return { valid: false, message: `invalid cards format: ${e.message}` };
+    }
+
+    const hand = this.hands[action.player_id] || [];
+    const [remaining, ok] = removeCards(hand, cards);
+    if (!ok) return { valid: false, message: 'cards not in hand' };
+
+    const handType = classify(cards);
+    if (handType === HandType.INVALID) return { valid: false, message: 'invalid card combination' };
+
+    if (this.lastPlay && this.lastPlayer !== action.player_id) {
+      if (!canBeat(cards, handType, this.lastPlay.cards, this.lastPlay.type)) {
+        return { valid: false, message: 'cannot beat the last play' };
+      }
+    }
+
+    this.hands[action.player_id] = remaining;
+    this.lastPlay = { type: handType, cards };
+    this.lastPlayer = action.player_id;
+    this.passCount = 0;
+
+    if (remaining.length === 0) {
+      return this._finishGame(action.player_id);
+    }
+
+    const idx = this.players.indexOf(action.player_id);
+    this.turn = this.players[(idx + 1) % 3];
+
+    return {
+      valid: true,
+      nextTurn: this.turn,
+      data: {
+        played: cards.map(cardString),
+        type: handTypeString(handType),
+        remain: remaining.length,
+      },
+    };
+  }
+
+  _handlePass(action) {
+    if (this.phase !== Phase.PLAYING) return { valid: false, message: 'not in playing phase' };
+    if (action.player_id !== this.turn) return { valid: false, message: 'not your turn' };
+    if (!this.lastPlay || this.lastPlayer === action.player_id) {
+      return { valid: false, message: 'must play, this is a new round' };
+    }
+
+    this.passCount++;
+    const idx = this.players.indexOf(action.player_id);
+    this.turn = this.players[(idx + 1) % 3];
+
+    if (this.passCount >= 2) {
+      this.lastPlay = null;
+      this.lastPlayer = null;
+      this.passCount = 0;
+    }
+
+    return {
+      valid: true,
+      nextTurn: this.turn,
+      data: { action: 'pass' },
+    };
+  }
+
+  _handleReady(action) {
+    return {
+      valid: true,
+      gameOver: false,
+      data: { action: 'ready', player: action.player_id },
+    };
+  }
+
+  _finishGame(winner) {
+    this.phase = Phase.RESULT;
+    const isLandlord = winner === this.landlord;
+
+    for (const p of this.players) {
+      if (isLandlord) {
+        if (p === this.landlord) this.scores[p] = 2 * this.baseScore;
+        else this.scores[p] = -1 * this.baseScore;
+      } else {
+        if (p === this.landlord) this.scores[p] = -2 * this.baseScore;
+        else this.scores[p] = 1 * this.baseScore;
+      }
+    }
+
+    const winners = [];
+    if (isLandlord) {
+      winners.push(this.landlord);
+    } else {
+      for (const p of this.players) {
+        if (p !== this.landlord) winners.push(p);
+      }
+    }
+
+    return {
+      valid: true,
+      gameOver: true,
+      data: {
+        is_landlord_win: isLandlord,
+        landlord: this.landlord,
+        scores: { ...this.scores },
+        winners,
+      },
+    };
+  }
+}
+
+// ─── 工具函数 ───
 
 function buildDeck() {
   const deck = [];
-  for (const suit of SUITS) {
-    for (const r of RANK_STRINGS) {
-      deck.push(suit + r);
+  for (let suit = SUIT.SPADE; suit <= SUIT.CLUB; suit++) {
+    for (let rank = RANK.RANK3; rank <= RANK.RANK2; rank++) {
+      deck.push(newCard(suit, rank));
     }
   }
-  deck.push('SJ', 'BJ');
+  deck.push(newCard(SUIT.JOKER, RANK.SMALL_JOKER));
+  deck.push(newCard(SUIT.JOKER, RANK.BIG_JOKER));
   return deck;
 }
 
@@ -46,646 +772,10 @@ function shuffle(arr) {
   }
 }
 
-/* 按点数升序排列，点数相同时按花色排序 */
-function sortCards(cards) {
-  cards.sort((a, b) => {
-    const wa = getWeight(a);
-    const wb = getWeight(b);
-    if (wa !== wb) return wa - wb;
-    const sa = CARD_SORT_ORDER[a[0]];
-    const sb = CARD_SORT_ORDER[b[0]];
-    return sa - sb;
-  });
-}
-
-function getRankCounts(cards) {
-  const cnt = {};
-  for (const c of cards) {
-    const r = getRankStr(c);
-    cnt[r] = (cnt[r] || 0) + 1;
-  }
-  return cnt;
-}
-
-function getMaxWeight(cards) {
-  let max = 0;
-  for (const c of cards) {
-    const w = getWeight(c);
-    if (w > max) max = w;
-  }
-  return max;
-}
-
-function getMinWeight(cards) {
-  let min = Infinity;
-  for (const c of cards) {
-    const w = getWeight(c);
-    if (w < min) min = w;
-  }
-  return min;
-}
-
-function isConsecutiveRanks(rankWeights) {
-  const sorted = [...rankWeights].sort((a,b)=>a-b);
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] !== sorted[i-1] + 1) return false;
-  }
-  return true;
-}
-
-// 从手牌中移除指定牌
-function removeCards(hand, toRemove) {
-  const remaining = [...hand];
-  for (const c of toRemove) {
-    const idx = remaining.indexOf(c);
-    if (idx === -1) return null; // 没有这张牌
-    remaining.splice(idx, 1);
-  }
-  return remaining;
-}
-
-// ─── 牌型判断 ───
-function classify(cards) {
-  const n = cards.length;
-  if (n === 0) return null;
-  
-  // 火箭
-  if (n === 2 && cards.includes('SJ') && cards.includes('BJ')) return 'rocket';
-  
-  const cnt = getRankCounts(cards);
-  const counts = Object.values(cnt);
-  const maxCount = Math.max(...counts);
-  const diffRanks = Object.keys(cnt).length;
-  
-  // 单张
-  if (n === 1) return 'single';
-  // 对子
-  if (n === 2 && diffRanks === 1 && maxCount === 2) return 'pair';
-  // 三条
-  if (n === 3 && diffRanks === 1 && maxCount === 3) return 'triple';
-  // 炸弹（4张）
-  if (n === 4 && diffRanks === 1 && maxCount === 4) return 'bomb';
-  // 三带一
-  if (n === 4 && diffRanks === 2 && maxCount === 3) return 'triple+1';
-  // 三带二
-  if (n === 5 && diffRanks === 2 && maxCount === 3) {
-    const rankValues = Object.entries(cnt).filter(([_,c]) => c === 2);
-    if (rankValues.length === 1) return 'triple+2';
-  }
-  
-  // 顺子 >= 5 张
-  if (n >= 5 && diffRanks === n && maxCount === 1) {
-    const weights = Object.keys(cnt).map(r => RANK_WEIGHT[r]).filter(w => w <= 15);
-    if (weights.length === n && isConsecutiveRanks(weights)) {
-      // 确保不含 2 和 joker（已在过滤中去除）
-      const hasJokerOr2 = cards.some(c => getWeight(c) > 15);
-      if (!hasJokerOr2) return 'straight';
-    }
-  }
-  
-  // 连对 >= 3 对
-  if (n >= 6 && n % 2 === 0 && maxCount === 2) {
-    const pairRanks = Object.entries(cnt).filter(([_,c]) => c === 2).map(([r]) => r);
-    if (pairRanks.length * 2 === n) {
-      const weights = pairRanks.map(r => RANK_WEIGHT[r]).filter(w => w <= 15);
-      if (weights.length >= 3 && isConsecutiveRanks(weights)) {
-        return 'consecutive_pairs';
-      }
-    }
-  }
-  
-  // 飞机（连续三张，不带翅膀）
-  if (n >= 6 && n % 3 === 0 && maxCount === 3) {
-    const triples = Object.entries(cnt).filter(([_,c]) => c === 3).map(([r]) => r);
-    if (triples.length * 3 === n) {
-      const weights = triples.map(r => RANK_WEIGHT[r]).filter(w => w <= 15);
-      if (weights.length >= 2 && isConsecutiveRanks(weights)) {
-        return 'airplane';
-      }
-    }
-  }
-  
-  // 暂不支持飞机带翅膀，归类无效
-  return null;
-}
-
-// ─── 能否压过上一手牌 ───
-function canBeat(playedType, playedCards, lastType, lastCards) {
-  if (playedType === 'rocket') return true;
-  if (lastType === 'rocket') return false;
-  if (playedType === 'bomb' && lastType !== 'bomb') return true;
-  if (playedType === 'bomb' && lastType === 'bomb') {
-    return getMaxWeight(playedCards) > getMaxWeight(lastCards);
-  }
-  if (playedType !== lastType) return false;
-  // 连对、顺子、飞机等需要长度相同；三带一/二已经通过类型相同保证
-  if (playedCards.length !== lastCards.length) return false;
-  // 同类型比较最大点数
-  return getMaxWeight(playedCards) > getMaxWeight(lastCards);
-}
-
-// ─── 辅助查找 ───
-function findCardsOfRank(hand, rankStr, count) {
-  const result = [];
-  for (const c of hand) {
-    if (getRankStr(c) === rankStr && result.length < count) {
-      result.push(c);
-    }
-  }
-  return result.length === count ? result : null;
-}
-
-function findBomb(hand) {
-  const cnt = getRankCounts(hand);
-  // 排除王
-  for (const [r, c] of Object.entries(cnt)) {
-    if (c >= 4 && r !== 'SJ' && r !== 'BJ') {
-      return findCardsOfRank(hand, r, 4);
-    }
-  }
-  return null;
-}
-
-function findJokers(hand) {
-  const sj = hand.includes('SJ');
-  const bj = hand.includes('BJ');
-  if (sj && bj) return ['SJ', 'BJ'];
-  return null;
-}
-
-// ─── AI 出牌逻辑 ───
-function findLeadPlay(hand) {
-  const n = hand.length;
-  if (n === 1) return [hand[0]];
-  // 火箭
-  if (n >= 2 && hand.includes('SJ') && hand.includes('BJ')) {
-    return ['SJ', 'BJ'];
-  }
-  const cnt = getRankCounts(hand);
-  // 优先出对子（如果有）
-  for (const [r, c] of Object.entries(cnt)) {
-    if (c >= 2 && n > 2) {
-      return findCardsOfRank(hand, r, 2);
-    }
-  }
-  // 再出三条
-  for (const [r, c] of Object.entries(cnt)) {
-    if (c >= 3) {
-      return findCardsOfRank(hand, r, 3);
-    }
-  }
-  // 否则出最小单张
-  sortCards(hand);
-  return [hand[0]];
-}
-
-function findBestPlay(hand, lastPlay) {
-  const cnt = getRankCounts(hand);
-  const lastType = lastPlay.type;
-  const lastCards = lastPlay.cards;
-  
-  const tryHigherSingle = () => {
-    const lastWeight = getMaxWeight(lastCards);
-    const sorted = [...hand];
-    sortCards(sorted);
-    for (const c of sorted) {
-      if (getWeight(c) > lastWeight) return [c];
-    }
-    return null;
-  };
-  
-  const tryHigherPair = () => {
-    const lastWeight = getMaxWeight(lastCards);
-    for (const [r, c] of Object.entries(cnt)) {
-      if (c >= 2 && RANK_WEIGHT[r] > lastWeight) {
-        return findCardsOfRank(hand, r, 2);
-      }
-    }
-    return null;
-  };
-  
-  const tryHigherTriple = () => {
-    const lastWeight = getMaxWeight(lastCards); // 对于三带一/二，主三条的权重
-    for (const [r, c] of Object.entries(cnt)) {
-      if (c >= 3 && RANK_WEIGHT[r] > lastWeight) {
-        return findCardsOfRank(hand, r, 3);
-      }
-    }
-    return null;
-  };
-  
-  let ret = null;
-  
-  switch (lastType) {
-    case 'single':
-      ret = tryHigherSingle();
-      break;
-    case 'pair':
-      ret = tryHigherPair();
-      break;
-    case 'triple':
-    case 'triple+1':
-    case 'triple+2':
-      ret = tryHigherTriple();
-      break;
-    case 'straight':
-    case 'consecutive_pairs':
-    case 'airplane':
-      // AI 不拆顺子，用炸弹压制
-      ret = findBomb(hand);
-      if (!ret) ret = findJokers(hand);
-      break;
-    case 'bomb':
-      for (const [r, c] of Object.entries(cnt)) {
-        if (c === 4 && r !== 'SJ' && r !== 'BJ' && RANK_WEIGHT[r] > getMaxWeight(lastCards)) {
-          ret = findCardsOfRank(hand, r, 4);
-          if (ret) break;
-        }
-      }
-      if (!ret) ret = findJokers(hand);
-      break;
-    case 'rocket':
-      ret = null; // 没人压得住
-      break;
-    default:
-      ret = null;
-  }
-  
-  // 如果找不到，尝试炸弹/火箭
-  if (!ret) {
-    ret = findBomb(hand);
-    if (!ret) ret = findJokers(hand);
-  }
-  
-  return ret;
-}
-
-export default class DoudizhuEngine {
-  constructor() {
-    this.players = [];
-    this.hands = {};
-    this.bottomCards = [];
-    this.landlord = '';
-    this.turn = '';
-    this.lastPlay = null;
-    this.lastPlayer = '';
-    this.passCount = 0;
-    this.phase = 'waiting';
-    this.baseScore = 0;
-    this.scores = {};
-    this.bids = {};
-    this.currentBid = 0;
-    this.bidWinner = '';
-    this.seenBids = 0;
-  }
-  
-  // ─── 初始化 ───
-  init(players, config = {}) {
-    if (!Array.isArray(players) || players.length !== 3) {
-      throw new Error('斗地主需要 3 名玩家');
-    }
-    this.players = players.slice(0, 3);
-    this.baseScore = config.baseScore || 1;
-    for (const p of this.players) {
-      this.scores[p] = 0;
-      this.bids[p] = 0;
-    }
-    this.phase = 'dealing';
-  }
-  
-  // ─── 发牌 ───
-  dealCards() {
-    const deck = buildDeck();
-    shuffle(deck);
-    this.hands[this.players[0]] = deck.slice(0, 17);
-    this.hands[this.players[1]] = deck.slice(17, 34);
-    this.hands[this.players[2]] = deck.slice(34, 51);
-    this.bottomCards = deck.slice(51, 54);
-    
-    for (const p of this.players) {
-      sortCards(this.hands[p]);
-    }
-    
-    // 随机选择起始叫牌玩家
-    this.turn = this.players[Math.floor(Math.random() * 3)];
-    this.phase = 'bidding';
-    this.currentBid = 0;
-    this.seenBids = 0;
-    this.bidWinner = '';
-    for (const p of this.players) this.bids[p] = 0;
-    this.lastPlay = null;
-    this.lastPlayer = '';
-    this.passCount = 0;
-  }
-  
-  // ─── 动作处理 ───
-  handleAction(action) {
-    const { type, playerId, data } = action;
-    if (!this.players.includes(playerId)) {
-      return { valid: false, message: 'unknown player' };
-    }
-    
-    switch (type) {
-      case 'bid':
-        return this._handleBid(playerId, data);
-      case 'play_cards':
-        return this._handlePlayCards(playerId, data);
-      case 'pass':
-        return this._handlePass(playerId);
-      case 'ready':
-        return this._handleReady(playerId);
-      default:
-        return { valid: false, message: 'unknown action type' };
-    }
-  }
-  
-  // ─── 叫地主 ───
-  _handleBid(playerId, data) {
-    if (this.phase !== 'bidding') {
-      return { valid: false, message: '不在叫牌阶段' };
-    }
-    if (playerId !== this.turn) {
-      return { valid: false, message: '还没轮到你叫牌' };
-    }
-    let score = (data && data.score) ? Number(data.score) : 0;
-    if (isNaN(score)) score = 0;
-    if (score < 0 || score > 3) {
-      return { valid: false, message: '叫分必须是 0-3' };
-    }
-    
-    this.bids[playerId] = score;
-    this.seenBids++;
-    if (score > this.currentBid) {
-      this.currentBid = score;
-      this.bidWinner = playerId;
-    }
-    
-    // 最后一个叫牌的且无人叫分 => 强制叫1分
-    if (this.seenBids >= 3 && this.currentBid === 0) {
-      this.currentBid = 1;
-      this.bidWinner = playerId;
-      this.bids[playerId] = 1;
-    }
-    
-    if (this.seenBids >= 3) {
-      return this._finishBidding();
-    }
-    
-    // 轮到下一位
-    const idx = this.players.indexOf(playerId);
-    this.turn = this.players[(idx + 1) % 3];
-    return {
-      valid: true,
-      nextTurn: this.turn,
-      data: { bid: score, current_bid: this.currentBid }
-    };
-  }
-  
-  _finishBidding() {
-    if (this.currentBid === 0) {
-      // 无人叫，重新发牌
-      this.dealCards();
-      return {
-        valid: true,
-        message: '无人叫分，重新发牌',
-        redeal: true,
-        nextTurn: this.turn
-      };
-    }
-    
-    this.landlord = this.bidWinner;
-    this.baseScore = this.currentBid;
-    // 地主拿底牌
-    this.hands[this.landlord].push(...this.bottomCards);
-    sortCards(this.hands[this.landlord]);
-    this.phase = 'playing';
-    this.turn = this.landlord;
-    this.passCount = 0;
-    this.lastPlay = null;
-    this.lastPlayer = '';
-    
-    return {
-      valid: true,
-      nextTurn: this.turn,
-      data: {
-        landlord: this.landlord,
-        bottom_cards: this.bottomCards,
-        base_score: this.baseScore,
-        phase: 'playing'
-      }
-    };
-  }
-  
-  // ─── 出牌 ───
-  _handlePlayCards(playerId, data) {
-    if (this.phase !== 'playing') {
-      return { valid: false, message: '不在出牌阶段' };
-    }
-    if (playerId !== this.turn) {
-      return { valid: false, message: '还没轮到你出牌' };
-    }
-    if (!data || !Array.isArray(data.cards)) {
-      return { valid: false, message: '请提供出牌列表' };
-    }
-    const played = data.cards;
-    const hand = this.hands[playerId];
-    const remaining = removeCards(hand, played);
-    if (!remaining) {
-      return { valid: false, message: '手牌中没有这些牌' };
-    }
-    
-    const handType = classify(played);
-    if (!handType) {
-      return { valid: false, message: '无效牌型' };
-    }
-    
-    // 检查是否能压过上家
-    if (this.lastPlay && this.lastPlayer !== playerId) {
-      if (!canBeat(handType, played, this.lastPlay.type, this.lastPlay.cards)) {
-        return { valid: false, message: '无法压过上家' };
-      }
-    }
-    
-    // 合法出牌
-    this.hands[playerId] = remaining;
-    this.lastPlay = { type: handType, cards: played };
-    this.lastPlayer = playerId;
-    this.passCount = 0;
-    
-    // 牌出完了 => 获胜
-    if (remaining.length === 0) {
-      return this._finishGame(playerId);
-    }
-    
-    const idx = this.players.indexOf(playerId);
-    this.turn = this.players[(idx + 1) % 3];
-    return {
-      valid: true,
-      nextTurn: this.turn,
-      data: {
-        played,
-        type: handType,
-        remain: remaining.length
-      }
-    };
-  }
-  
-  // ─── 过牌 ───
-  _handlePass(playerId) {
-    if (this.phase !== 'playing') {
-      return { valid: false, message: '不在出牌阶段' };
-    }
-    if (playerId !== this.turn) {
-      return { valid: false, message: '还没轮到你操作' };
-    }
-    if (!this.lastPlay || this.lastPlayer === playerId) {
-      return { valid: false, message: '新的一轮必须出牌，不能过' };
-    }
-    
-    this.passCount++;
-    const idx = this.players.indexOf(playerId);
-    this.turn = this.players[(idx + 1) % 3];
-    
-    // 两人 pass 则开始新轮
-    if (this.passCount >= 2) {
-      this.lastPlay = null;
-      this.lastPlayer = '';
-      this.passCount = 0;
-    }
-    
-    return {
-      valid: true,
-      nextTurn: this.turn,
-      data: { action: 'pass' }
-    };
-  }
-  
-  // ─── Ready ───
-  _handleReady(playerId) {
-    return {
-      valid: true,
-      gameOver: false,
-      data: { action: 'ready', player: playerId }
-    };
-  }
-  
-  // ─── 游戏结束 ───
-  _finishGame(winner) {
-    this.phase = 'result';
-    const isLandlordWin = winner === this.landlord;
-    
-    for (const p of this.players) {
-      if (isLandlordWin) {
-        this.scores[p] = (p === this.landlord) ? 2 * this.baseScore : -this.baseScore;
-      } else {
-        this.scores[p] = (p === this.landlord) ? -2 * this.baseScore : this.baseScore;
-      }
-    }
-    
-    const winners = isLandlordWin ? [this.landlord] : this.players.filter(p => p !== this.landlord);
-    return {
-      valid: true,
-      gameOver: true,
-      data: {
-        is_landlord_win: isLandlordWin,
-        landlord: this.landlord,
-        scores: { ...this.scores },
-        winners
-      }
-    };
-  }
-  
-  // ─── 状态查询 ───
-  getPublicState() {
-    const remain = {};
-    for (const p of this.players) {
-      remain[p] = this.hands[p] ? this.hands[p].length : 0;
-    }
-    const state = {
-      phase: this.phase,
-      turn: this.turn,
-      remain,
-      landlord: this.landlord,
-      base_score: this.baseScore,
-      bottom_cards: [...this.bottomCards],
-      last_play: null,
-      players: [...this.players],
-    };
-    if (this.lastPlay) {
-      state.last_play = {
-        player: this.lastPlayer,
-        type: this.lastPlay.type,
-        cards: [...this.lastPlay.cards],
-      };
-    }
-    return state;
-  }
-  
-  getSelfState(playerId) {
-    const hand = this.hands[playerId] ? [...this.hands[playerId]] : [];
-    return {
-      hand,
-      score: this.scores[playerId] || 0,
-    };
-  }
-  
-  isGameOver() {
-    return this.phase === 'result';
-  }
-  
-  getResult() {
-    if (!this.isGameOver()) return null;
-    const isLandlordWin = this.scores[this.landlord] > 0; // 简单判断
-    const winners = isLandlordWin ? [this.landlord] : this.players.filter(p => p !== this.landlord);
-    const losers = isLandlordWin ? this.players.filter(p => p !== this.landlord) : [this.landlord];
-    return {
-      winners,
-      losers,
-      scores: { ...this.scores },
-    };
-  }
-  
-  // ─── AI ───
-  AIDecide(playerId) {
-    const hand = this.hands[playerId];
-    if (!hand) return { type: 'pass', playerId };
-    
-    if (this.phase === 'bidding') {
-      const score = this._aiBidScore(hand);
-      return { type: 'bid', playerId, data: { score } };
-    }
-    
-    // playing 阶段
-    if (!this.lastPlay || this.lastPlayer === playerId) {
-      // 新一轮自由出牌
-      const play = findLeadPlay(hand);
-      return { type: 'play_cards', playerId, data: { cards: play } };
-    }
-    
-    const best = findBestPlay(hand, this.lastPlay);
-    if (best) {
-      return { type: 'play_cards', playerId, data: { cards: best } };
-    }
-    return { type: 'pass', playerId };
-  }
-  
-  _aiBidScore(hand) {
-    let score = 0;
-    const cnt = getRankCounts(hand);
-    // 炸弹
-    for (const [r, c] of Object.entries(cnt)) {
-      if (c === 4 && r !== 'SJ' && r !== 'BJ') score += 3;
-    }
-    // 双王
-    if (cnt['SJ'] && cnt['BJ']) score += 4;
-    // 2 的数量
-    if (cnt['2'] >= 2) score += 1;
-    // A 的数量
-    if (cnt['A'] >= 2) score += 1;
-    
-    if (score >= 4) return 3;
-    if (score >= 2) return 2;
-    if (score >= 1) return 1;
-    return 0;
-  }
+function handTypeString(type) {
+  const names = [
+    'invalid', 'single', 'pair', 'triple', 'triple+1', 'triple+2',
+    'straight', 'consecutive_pairs', 'airplane', 'airplane+wings', 'bomb', 'rocket',
+  ];
+  return names[type] || 'unknown';
 }
