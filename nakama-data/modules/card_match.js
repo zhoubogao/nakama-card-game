@@ -213,6 +213,3 @@ function broadcastState(dispatcher, state) {
     
     dispatcher.broadcastMessage(0, msg, null, null, true);
 }
-
-// 显式导出 InitModule 到全局作用域，确保 Nakama 能够加载模块
-global.InitModule = InitModule;
