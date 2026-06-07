@@ -48,23 +48,24 @@ func (e *Engine) Init(players []string, config game.GameConfig) error {
 }
 
 func (e *Engine) DealCards() error {
-	// 48张牌：去掉所有3（四个3），无王
+	// 48 张牌：去掉所有 3，无王；共 4 种花色，每种从 4 到 2
 	deck := make(game.Cards, 0)
-	for suit := game.Spade; suit <= game.Club; suit++ {
+	suits := []game.Suit{game.Spade, game.Heart, game.Club, game.Diamond}
+	for _, suit := range suits {
 		for rank := game.Rank4; rank <= game.Rank2; rank++ {
 			deck = append(deck, game.NewCard(suit, rank))
 		}
 	}
 	rand.Shuffle(len(deck), func(i, j int) { deck[i], deck[j] = deck[j], deck[i] })
 
-	cardsPerPlayer := 16
+	cardsPerPlayer := len(deck) / len(e.players) // 16
 	for i, pid := range e.players {
 		hand := make(game.Cards, cardsPerPlayer)
 		copy(hand, deck[i*cardsPerPlayer:(i+1)*cardsPerPlayer])
 		sort.Sort(hand)
 		e.playerCards[pid] = hand
 	}
-	// 先手为持有♠4的玩家
+	// 先手为持有 ♠4 的玩家
 	e.turnIdx = 0
 	for i, pid := range e.players {
 		for _, c := range e.playerCards[pid] {
