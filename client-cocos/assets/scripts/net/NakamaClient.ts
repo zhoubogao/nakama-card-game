@@ -16,6 +16,20 @@ export const OP_CODES = {
   CHAT: 9,
   READY: 10,
   RESULT: 0, // 服务端广播游戏结果时使用 opCode 0
+
+  // 德州扑克操作码 (20‑29)
+  TEXAS_FOLD: 20,
+  TEXAS_CALL: 21,
+  TEXAS_RAISE: 22,
+  TEXAS_ALL_IN: 23,
+
+  // 扎金花操作码 (30‑39)
+  ZHAJINHUA_SEE: 30,
+  ZHAJINHUA_DARK: 31,
+  ZHAJINHUA_CALL: 32,
+  ZHAJINHUA_RAISE: 33,
+  ZHAJINHUA_FOLD: 34,
+  ZHAJINHUA_COMPARE: 35,
 } as const;
 
 export type OpCode = typeof OP_CODES[keyof typeof OP_CODES];
