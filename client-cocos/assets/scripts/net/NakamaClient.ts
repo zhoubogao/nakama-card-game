@@ -4,8 +4,8 @@
 import { Client, Session, Socket } from '@heroiclabs/nakama-js';
 
 // ---------- OpCode 常量 ----------
+// 与服务端 server/platform/match.go 保持一致
 export const OP_CODES = {
-  READY: 1,
   BID: 2,
   PLAY: 3,
   PASS: 4,
@@ -14,7 +14,8 @@ export const OP_CODES = {
   COMPARE: 7,
   AUTO: 8,
   CHAT: 9,
-  RESULT: 10,
+  READY: 10,
+  RESULT: 0, // 服务端广播游戏结果时使用 opCode 0
 } as const;
 
 export type OpCode = typeof OP_CODES[keyof typeof OP_CODES];
