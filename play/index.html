@@ -1260,6 +1260,11 @@ function gdCardToEmoji(c){
   if(c.joker) return c.joker==='small'?'🃏':'👑';
   return cardToEmoji(c);
 }
+function gdMaxRank(cards){
+  let m = 0;
+  for(const c of cards) if(c.rank > m) m = c.rank;
+  return m;
+}
 function gdClassify(cards){
   if(cards.length===0)return 'invalid';
   let cnt={}; cards.forEach(c=>cnt[c.rank]=(cnt[c.rank]||0)+1);
@@ -1268,13 +1273,18 @@ function gdClassify(cards){
   if(cards.length===2&&vals.length===1&&vals[0]===2)return 'pair';
   if(cards.length===3&&vals.length===1&&vals[0]===3)return 'triple';
   if(cards.length===4&&vals.length===1&&vals[0]===4)return 'bomb';
-  if(cards.length>=5&&vals.every(v=>v===1)&&cards.every(c=>c.rank<14)&&isStraight(cards))return 'straight';
+  if(cards.length>=5 && vals.every(v=>v===1) && cards.every(c=>c.rank<14)){
+    const rs = cards.map(c=>c.rank).sort((a,b)=>a-b);
+    let straight = true;
+    for(let i=1;i<rs.length;i++) if(rs[i]!==rs[i-1]+1) { straight = false; break; }
+    if(straight) return 'straight';
+  }
   return 'invalid';
 }
 function gdCanBeat(atype,acards,btype,bcards){
   if(atype==='bomb'&&btype!=='bomb')return true;
   if(atype!==btype||acards.length!==bcards.length)return false;
-  return maxRank(acards)>maxRank(bcards);
+  return gdMaxRank(acards) > gdMaxRank(bcards);
 }
 function gdAI(hand,last){
   if(!last) return [];
@@ -1296,8 +1306,7 @@ function gdLead(hand){
   return [hand[0]];
 }
 function gdTribute(){
-  // simple tribute: count jokers per team
-  let teamUs = [gd.players[0], gd.players[1]]; // p0(you) + p1(ally)
+  let teamUs = [gd.players[0], gd.players[1]];
   let teamThem = [gd.players[2], gd.players[3]];
   function countJokers(players){
     let total = 0;
@@ -1309,28 +1318,23 @@ function gdTribute(){
   }
   let usJokers = countJokers(teamUs);
   let themJokers = countJokers(teamThem);
-  if(usJokers === themJokers) return; // no tribute
+  if(usJokers === themJokers) return;
   let fromTeam = usJokers > themJokers ? teamUs : teamThem;
   let toTeam = usJokers > themJokers ? teamThem : teamUs;
-  // choose the player with most jokers in fromTeam as tribute giver
   let giverId = fromTeam[0];
   let maxJokers = 0;
   fromTeam.forEach(pid=>{
     let cnt = gd.hands[pid].filter(c=>c.joker).length;
     if(cnt > maxJokers){ maxJokers = cnt; giverId = pid; }
   });
-  // give one smallest non-joker card
   let giverHand = gd.hands[giverId];
   let candidates = giverHand.filter(c=>!c.joker).sort((a,b)=>a.rank-b.rank);
   if(candidates.length===0) return;
   let tributeCard = candidates[0];
-  // remove from giver
   gd.hands[giverId] = gd.hands[giverId].filter(c=>c!==tributeCard);
-  // give to a random player in toTeam
   let receiverId = toTeam[Math.floor(Math.random()*toTeam.length)];
   gd.hands[receiverId].push(tributeCard);
   gd.hands[receiverId].sort((a,b)=>a.rank-b.rank);
-  // show message
   document.getElementById('match-info').textContent = '掼蛋 - 2v2团战 (贡牌完成)';
 }
 function startGuandanGame(){
@@ -1342,11 +1346,11 @@ function startGuandanGame(){
   document.getElementById('match-info').textContent='掼蛋 - 2v2团战';
   gd={};
   let deck=gdDeck(); shuffle(deck);
-  gd.players=['p0','p1','p2','p3']; // 0-you, 1-ally ai, 2-opp,3-opp
+  gd.players=['p0','p1','p2','p3'];
   gd.hands={}; for(let i=0;i<4;i++) gd.hands[gd.players[i]]=deck.slice(i*27,i*27+27);
   gd.hands['p0'].sort((a,b)=>a.rank-b.rank);
   gd.turn='p0'; gd.lastPlay=null; gd.lastPlayer=''; gd.passCount=0;
-  gdTribute(); // perform tribute before start
+  gdTribute();
   renderGDUI();
 }
 function renderGDUI(){
