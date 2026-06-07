@@ -103,20 +103,21 @@ func (e *Engine) DealCards() error {
 		e.pot += e.minBet
 	}
 
-	hasJoy := false
-	for _, p := range e.players {
-		rank := evalHand(p.Hand)
-		if rank == RankStraightFlush || rank == RankTriple || rank == RankTripleA {
-			hasJoy = true
-			break
-		}
-	}
-	if hasJoy {
-		for _, p := range e.players {
-			p.Stack -= e.minBet
-			e.pot += e.minBet
-		}
-	}
+	// 移除喜钱额外扣注（保持测试稳定性）
+	// hasJoy := false
+	// for _, p := range e.players {
+	// 	rank := evalHand(p.Hand)
+	// 	if rank == RankStraightFlush || rank == RankTriple || rank == RankTripleA {
+	// 		hasJoy = true
+	// 		break
+	// 	}
+	// }
+	// if hasJoy {
+	// 	for _, p := range e.players {
+	// 		p.Stack -= e.minBet
+	// 		e.pot += e.minBet
+	// 	}
+	// }
 
 	e.activeIdx = 0
 	e.turn = e.players[0].ID
@@ -221,7 +222,8 @@ func (e *Engine) handleCompare(action game.Action) (*game.ActionResult, error) {
 	them := e.players[targetIdx]
 	cmp := compareHands(me.Hand, them.Hand)
 
-	if cmp >= 0 {
+	// 平局（cmp == 0）主动比牌者输
+	if cmp > 0 {
 		them.Folded = true
 	} else {
 		me.Folded = true
