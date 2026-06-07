@@ -25,16 +25,17 @@ const (
 	RankStraightFlush               // 同花顺
 	RankTriple                      // 豹子
 	RankTripleA                     // 豹子 A (最大)
+	Rank235                         // 2-3-5 不同花色（最大）
 )
 
 type PlayerState struct {
-	ID         string    `json:"id"`
-	Hand       game.Cards `json:"-"`
-	Stack      int64     `json:"stack"`
-	Bet        int64     `json:"bet"`
-	Folded     bool      `json:"folded"`
-	Active     bool      `json:"active"`      // 闷牌/看牌
-	SeenCards  bool      `json:"seen_cards"`  // 看过自己的牌
+	ID        string      `json:"id"`
+	Hand      game.Cards  `json:"-"`
+	Stack     int64       `json:"stack"`
+	Bet       int64       `json:"bet"`
+	Folded    bool        `json:"folded"`
+	Active    bool        `json:"active"`      // 闷牌/看牌
+	SeenCards bool        `json:"seen_cards"`  // 看过自己的牌
 }
 
 type Engine struct {
@@ -101,6 +102,23 @@ func (e *Engine) DealCards() error {
 		p.Stack -= e.minBet
 		e.pot += e.minBet
 	}
+
+	// 喜钱：豹子（含豹子 A）或同花顺出现时，所有人强制再加一次底注
+	hasJoy := false
+	for _, p := range e.players {
+		rank := evalHand(p.Hand)
+		if rank == RankStraightFlush || rank == RankTriple || rank == RankTripleA {
+			hasJoy = true
+			break
+		}
+	}
+	if hasJoy {
+		for _, p := range e.players {
+			p.Stack -= e.minBet
+			e.pot += e.minBet
+		}
+	}
+
 	e.activeIdx = 0
 	e.turn = e.players[0].ID
 	e.phase = game.PhaseBetting
@@ -128,8 +146,8 @@ func (e *Engine) handleBet(action game.Action) (*game.ActionResult, error) {
 	p := e.players[e.activeIdx]
 
 	var req struct {
-		Action    string `json:"bet_action"` // bet, raise, see_cards
-		Amount    int64  `json:"amount"`
+		Action string `json:"bet_action"` // bet, raise, see_cards
+		Amount int64  `json:"amount"`
 	}
 	json.Unmarshal(action.Data, &req)
 
@@ -294,8 +312,51 @@ func (e *Engine) GetResult() *game.GameResult {
 }
 
 func (e *Engine) AIDecide(playerID string) (game.Action, error) {
-	sd, _ := json.Marshal(map[string]interface{}{"bet_action": "bet"})
-	return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: sd}, nil
+	// 找到对应玩家
+	var p *PlayerState
+	for _, pl := range e.players {
+		if pl.ID == playerID {
+			p = pl
+			break
+		}
+	}
+	if p == nil {
+		return game.Action{}, fmt.Errorf("player not found")
+	}
+
+	score := handScore(p.Hand)
+
+	// 豹子（score > 0.8） -> 加注
+	if score > 0.8 {
+		if p.Stack > e.currentBet {
+			amount := e.currentBet * 2
+			if amount <= e.currentBet {
+				amount = e.currentBet + e.minBet
+			}
+			if amount > p.Stack {
+				amount = p.Stack
+			}
+			data, _ := json.Marshal(map[string]interface{}{
+				"bet_action": "raise",
+				"amount":     amount,
+			})
+			return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: data}, nil
+		}
+		// 加注条件不满足时降级为跟注
+	}
+	// 同花顺及以上（score > 0.6） -> 跟注
+	if score > 0.6 {
+		data, _ := json.Marshal(map[string]interface{}{"bet_action": "bet"})
+		return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: data}, nil
+	}
+	// 对子及以上（score > 0.3） -> 看牌
+	if score > 0.3 {
+		data, _ := json.Marshal(map[string]interface{}{"bet_action": "see_cards"})
+		return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: data}, nil
+	}
+	// 散牌 -> 弃牌
+	data, _ := json.Marshal(map[string]interface{}{})
+	return game.Action{Type: game.ActionFold, PlayerID: playerID, Data: data}, nil
 }
 
 // ─── Helpers ───
@@ -327,6 +388,18 @@ func evalHand(cards game.Cards) HandRank {
 	if len(cards) != 3 {
 		return RankHighCard
 	}
+
+	// 2-3-5 不同花色（最大）
+	rankSet := map[game.Rank]int{}
+	suitSet := map[game.Suit]int{}
+	for _, c := range cards {
+		rankSet[c.Rank]++
+		suitSet[c.Suit]++
+	}
+	if len(rankSet) == 3 && rankSet[game.Rank2] > 0 && rankSet[game.Rank3] > 0 && rankSet[game.Rank5] > 0 && len(suitSet) == 3 {
+		return Rank235
+	}
+
 	r0, r1, r2 := cards[0].Rank, cards[1].Rank, cards[2].Rank
 
 	isTriple := r0 == r1 && r1 == r2
@@ -360,6 +433,26 @@ func evalHand(cards game.Cards) HandRank {
 		return RankPair
 	}
 	return RankHighCard
+}
+
+// handScore 将牌型映射为 0～1 的分数，供 AI 决策使用
+func handScore(hand game.Cards) float64 {
+	switch evalHand(hand) {
+	case Rank235, RankTripleA:
+		return 1.0
+	case RankTriple:
+		return 0.9
+	case RankStraightFlush:
+		return 0.8
+	case RankFlush:
+		return 0.65
+	case RankStraight:
+		return 0.5
+	case RankPair:
+		return 0.35
+	default:
+		return 0.1
+	}
 }
 
 func jsonMarshal(v interface{}) json.RawMessage {
