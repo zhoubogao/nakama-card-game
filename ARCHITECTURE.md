@@ -1,110 +1,124 @@
-# 棋牌大厅 — Nakama 多游戏平台架构
+# 棋牌大厅 — Nakama Go + Cocos Creator 4.0
 
-## 游戏列表
+## 技术栈
 
-| # | 游戏 | 人数 | 特色 | 优先级 |
-|---|------|------|------|--------|
-| 1 | 斗地主 | 3人 | 叫地主、炸弹、春天 | P0 ✅ |
-| 2 | 德州扑克 | 2-9人 | 翻牌转牌河牌、边池 | P0 ✅ |
-| 3 | 扎金花 | 2-6人 | 闷牌、比牌、喜钱 | P0 ✅ |
-| 4 | 牛牛 | 2-6人 | 抢庄、五小牛、炸弹牛 | P1 |
-| 5 | 跑得快 | 3-4人 | 关牌、炸弹翻倍 | P1 |
-| 6 | 掼蛋 | 4人 | 逢人配、贡牌、抗贡 | P2 |
+| 层 | 技术 | 语言 |
+|---|------|------|
+| 服务端 | Nakama v3 + Go Runtime | Go |
+| 客户端 | Cocos Creator 4.0 LTS | TypeScript |
+| 通信 | Nakama WebSocket (realtime match) | JSON |
+| 数据库 | CockroachDB (Nakama 内置) | — |
+| AI | deepseek-v4-pro (Aider) | — |
 
-## 平台架构
+## 目录结构
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                   客户端 (Phaser 3)                    │
-│  ┌────────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌──────┐ │
-│  │ 登录   │ │ 大厅   │ │斗地主 │ │ 德州  │ │扎金花│ │
-│  │        │ │(游戏列表│ │       │ │       │ │      │ │
-│  │        │ │ 战绩   │ │       │ │       │ │      │ │
-│  └────────┘ └───────┘ └───────┘ └───────┘ └──────┘ │
-├─────────────────────────────────────────────────────┤
-│                  Nakama Server                       │
-│  ┌─────────────────────────────────────────────────┐│
-│  │          Platform Layer (公共层)                  ││
-│  │  ┌──────────┐ ┌──────────┐ ┌──────────────────┐ ││
-│  │  │Matchmaking│ │  Player  │ │    Currency       │ ││
-│  │  │ 匹配引擎  │ │  玩家系统│ │  金币/筹码系统    │ ││
-│  │  └──────────┘ └──────────┘ └──────────────────┘ ││
-│  └─────────────────────────────────────────────────┘│
-│  ┌─────────────────────────────────────────────────┐│
-│  │          Game Engine Layer (游戏引擎层)           ││
-│  │  ┌─────────┐                                     ││
-│  │  │ Game    │← 统一接口                            ││
-│  │  │Interface│                                     ││
-│  │  └────┬────┘                                     ││
-│  │       │                                          ││
-│  │  ┌────┴────┬─────────┬──────────┐               ││
-│  │  │斗地主    │ 德州扑克 │ 扎金花    │  ...          ││
-│  │  └─────────┘─────────┘──────────┘               ││
-│  └─────────────────────────────────────────────────┘│
-│  ┌─────────────────────────────────────────────────┐│
-│  │          Data Layer (数据层)                      ││
-│  │  ┌──────────┐ ┌──────────┐ ┌──────────────────┐ ││
-│  │  │GameRecord│ │  Leader  │ │   Achievement    │ ││
-│  │  │对局记录  │ │  Board   │ │   成就系统        │ ││
-│  │  └──────────┘ └──────────┘ └──────────────────┘ ││
-│  └─────────────────────────────────────────────────┘│
-└─────────────────────────────────────────────────────┘
+nakama-card-game/
+├── server/                         # Nakama Go Runtime
+│   ├── main.go                     # InitModule 入口
+│   ├── go.mod
+│   ├── game/
+│   │   ├── common.go               # Card, Action, GameState, Game 接口
+│   │   ├── doudizhu/               # 斗地主引擎
+│   │   │   ├── engine.go
+│   │   │   └── engine_test.go
+│   │   ├── texas/                  # 德州扑克引擎
+│   │   │   ├── engine.go
+│   │   │   └── engine_test.go
+│   │   └── zhaijinhua/             # 扎金花引擎
+│   │       ├── engine.go
+│   │       └── engine_test.go
+│   └── platform/
+│       └── match.go                # MatchHandler + RPC
+├── client-cocos/                   # Cocos Creator 4.0 项目
+│   ├── assets/
+│   │   ├── scenes/
+│   │   │   ├── LoginScene.scene
+│   │   │   ├── LobbyScene.scene
+│   │   │   └── MatchScene.scene
+│   │   ├── scripts/
+│   │   │   ├── net/
+│   │   │   │   └── NakamaClient.ts      # Nakama SDK 封装
+│   │   │   ├── game/
+│   │   │   │   ├── DouDiZhuEngine.ts    # 斗地主引擎 (TS)
+│   │   │   │   ├── TexasEngine.ts
+│   │   │   │   └── ZhaJinHuaEngine.ts
+│   │   │   ├── core/
+│   │   │   │   ├── Card.ts              # 卡牌组件
+│   │   │   │   └── GameManager.ts       # 游戏管理器
+│   │   │   └── scenes/
+│   │   │       ├── LoginScene.ts
+│   │   │       ├── LobbyScene.ts
+│   │   │       └── MatchScene.ts
+│   │   └── resources/
+│   ├── settings/
+│   └── package.json
+├── docker-compose.yml
+└── nakama-data/
 ```
 
-## 统一游戏接口
+## Cocos Creator 架构
 
-```go
-// Game 接口 — 所有游戏引擎必须实现
-type Game interface {
-    // 元信息
-    GameType() string           // "doudizhu" / "texas" / "zhaijinhua"
-    MinPlayers() int
-    MaxPlayers() int
-    
-    // 生命周期
-    Init(players []string, config GameConfig) error
-    Deal() (*DealResult, error)
-    HandleAction(playerID string, action Action) (*ActionResult, error)
-    GetState() *GameState
-    IsGameOver() bool
-    GetResult() *GameResult
-    
-    // AI
-    AIDecide(playerID string) (*Action, error)
+### 场景流
+```
+LoginScene ──→ LobbyScene ──→ MatchScene
+  (登录)        (大厅/选游戏)    (牌桌)
+```
+
+### 组件树 (MatchScene.ts)
+```
+Canvas
+├── Background (Sprite)
+├── PlayerInfo (Label) ×3     // 3个座位信息
+├── BottomCards (Node)         // 底牌区
+├── LastPlayArea (Node)        // 出牌区
+├── HandCards (Layout)         // 手牌区
+│   └── Card (Prefab) ×N      // 卡牌预制体
+└── ActionButtons (Node)       // 按钮区
+    ├── PlayBtn (Button)
+    ├── PassBtn (Button)
+    └── BidBtns (Button) ×4    // 叫分 0/1/2/3
+```
+
+### NakamaClient — 基于 @heroiclabs/nakama-js
+```typescript
+// Cocos Creator 使用 CommonJS 或 ESM 均可
+import { Client, Session, Socket } from '@heroiclabs/nakama-js';
+
+class NakamaClient {
+  // API: authenticateDevice, connectSocket,
+  //      createMatch, joinMatch, sendMatchState,
+  //      onmatchdata 回调
 }
 ```
 
-## 通信协议 (统一 oppcode)
+## 通信协议
 
+### OpCode
+```
+BID=2  PLAY=3  PASS=4  BET=5  FOLD=6  COMPARE=7  AUTO=8  CHAT=9
+```
+
+### Match State JSON
 ```json
-// OpCode 定义
-OP_READY          = 1   // 准备/开始
-OP_BID            = 2   // 叫地主/下注/抢庄
-OP_PLAY_CARDS     = 3   // 出牌
-OP_PASS           = 4   // 不出/过牌/弃牌
-OP_BET            = 5   // 加注(Bet/Raise/Call)
-OP_COMPARE        = 6   // 比牌(扎金花)
-OP_AUTO           = 7   // 托管/取消托管
-OP_CHAT           = 8   // 聊天/表情
-OP_NEXT_ROUND     = 9   // 下一局
-
-// 通用 MatchState
 {
   "game": "doudizhu",
-  "phase": "playing",
-  "players": [...],
-  "turn": "p1",
-  "game_data": {...},      // 各游戏自定义数据
-  "public_info": {...},    // 公开信息
-  "self_info": {...}       // 只发给自己的信息(手牌等)
+  "phase": "bidding|playing|result",
+  "turn": "user_id",
+  "players": ["u1","u2","u3"],
+  "landlord": "u1",
+  "remain": [17, 14, 20],
+  "bottom_cards": ["S3","HA","BJ"],
+  "last_play": {"player":"u2","type":"pair","cards":["H3","D3"]},
+  "base_score": 3,
+  "scores": {"u1":6,"u2":-3,"u3":-3}
 }
 ```
 
-## 平台功能
+## 三件套工作流
 
-- 🎮 **游戏大厅**: 选择游戏类型 → 选择房间/快速匹配
-- 💰 **金币系统**: 统一货币，每局底注，赢家获利
-- 🏆 **排行榜**: 按游戏分类的胜率榜/财富榜
-- 📊 **战绩回顾**: 历史对局回放
-- 🤖 **AI 托管**: 断线或手动托管
-- 💬 **聊天表情**: 快捷聊天和动画表情
+```
+🧠 Claude Code  → 架构设计 + 深度审查
+✋ Aider         → 批量编码 (deepseek-v4-pro)
+🔍 fabric        → 快速代码审查
+```
