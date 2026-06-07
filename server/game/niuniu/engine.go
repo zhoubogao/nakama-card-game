@@ -150,6 +150,7 @@ func (e *Engine) computeResult() {
 	winners := make([]string, 0)
 	losers := make([]string, 0)
 	scores := make(map[string]int64)
+	bankerScore := int64(0)
 
 	for _, pid := range e.players {
 		if pid == e.banker {
@@ -165,15 +166,16 @@ func (e *Engine) computeResult() {
 		if bankerWins {
 			losers = append(losers, pid)
 			scores[pid] = -multiplier * e.config.BaseScore
+			bankerScore += multiplier * e.config.BaseScore
 		} else {
 			winners = append(winners, pid)
 			scores[pid] = multiplier * e.config.BaseScore
+			bankerScore -= multiplier * e.config.BaseScore
 		}
 	}
-	// 庄家永远视为赢方（如果与他比的人都算过，这里补上）
-	if _, ok := scores[e.banker]; !ok {
-		scores[e.banker] = 0
-	}
+
+	scores[e.banker] = bankerScore
+	// 庄家视为赢家之一（保持展示逻辑）
 	winners = append(winners, e.banker)
 
 	e.result = &game.GameResult{
