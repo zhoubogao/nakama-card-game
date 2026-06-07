@@ -364,15 +364,10 @@ func (e *Engine) finishGame(winner string) (*game.ActionResult, error) {
 		}
 	}
 
-	// 春天/反春天 检查 (简化为手牌数差)
-	// 春天: 地主出完，农民一张没出
-	// 反春天: 农民出完，地主只出了第一轮
-
 	winners := []string{winner}
 	if isLandlord {
 		winners = []string{winner}
 	} else {
-		// 两个农民都赢
 		for _, p := range e.players {
 			if p != e.landlord {
 				winners = append(winners, p)
@@ -401,14 +396,14 @@ func (e *Engine) GetPublicState() json.RawMessage {
 	}
 
 	state := map[string]interface{}{
-		"phase":       string(e.phase),
-		"turn":        e.turn,
-		"remain":      remain,
-		"landlord":    e.landlord,
-		"base_score":  e.baseScore,
+		"phase":        string(e.phase),
+		"turn":         e.turn,
+		"remain":       remain,
+		"landlord":     e.landlord,
+		"base_score":   e.baseScore,
 		"bottom_cards": e.bottomCards.Strings(),
-		"last_play":   nil,
-		"players":     e.players,
+		"last_play":    nil,
+		"players":      e.players,
 	}
 	if e.lastPlay != nil {
 		state["last_play"] = map[string]interface{}{
@@ -584,7 +579,8 @@ func parseOneCard(s string) (game.Card, error) {
 func removeCards(hand, toRemove game.Cards) (game.Cards, bool) {
 	counts := make(map[string]int)
 	for _, c := range hand {
-		counts[c.String()]++
+		s := c.String()
+		counts[s]++
 	}
 	for _, c := range toRemove {
 		s := c.String()
@@ -742,7 +738,6 @@ func isConsecutivePairs(cards game.Cards, n int) bool {
 }
 
 func isAirplane(cards game.Cards, n int) bool {
-	// 简化: 连续三张
 	if n%3 != 0 || n < 6 {
 		return false
 	}
@@ -891,7 +886,7 @@ func findBestPlay(hand game.Cards, lastPlay *PlayedCards) game.Cards {
 			}
 		}
 		// 用炸弹
-		if b := findBomb(h); b != nil {
+		if b := findBomb(hand, h); b != nil {
 			return b
 		}
 	case TypePair:
@@ -900,7 +895,7 @@ func findBestPlay(hand game.Cards, lastPlay *PlayedCards) game.Cards {
 				return findRankCards(hand, r, 2)
 			}
 		}
-		if b := findBomb(h); b != nil {
+		if b := findBomb(hand, h); b != nil {
 			return b
 		}
 	case TypeTriple, TypeTriplePlusOne, TypeTriplePlusTwo:
@@ -909,12 +904,12 @@ func findBestPlay(hand game.Cards, lastPlay *PlayedCards) game.Cards {
 				return findRankCards(hand, r, 3)
 			}
 		}
-		if b := findBomb(h); b != nil {
+		if b := findBomb(hand, h); b != nil {
 			return b
 		}
 	case TypeStraight, TypeConsecutivePairs, TypeAirplane:
 		// AI 不拆顺子，直接找炸弹
-		if b := findBomb(h); b != nil {
+		if b := findBomb(hand, h); b != nil {
 			return b
 		}
 	case TypeBomb:
@@ -933,10 +928,12 @@ func findBestPlay(hand game.Cards, lastPlay *PlayedCards) game.Cards {
 	return nil
 }
 
-func findBomb(h map[game.Rank]int) game.Cards {
+// findBomb 从手牌的直方图中查找一个普通炸弹（四点同号、非王），并返回对应四张牌。
+// 若找不到则返回 nil。
+func findBomb(hand game.Cards, h map[game.Rank]int) game.Cards {
 	for r, cnt := range h {
 		if cnt == 4 && r != game.RankSmallJoker && r != game.RankBigJoker {
-			return findRankCards(nil, r, 4)
+			return findRankCards(hand, r, 4)
 		}
 	}
 	return nil
