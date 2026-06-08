@@ -2,6 +2,7 @@ package guandan
 
 import (
 	"encoding/json"
+	"sort"
 	"testing"
 
 	"nakama-card-game/server/game"
@@ -376,5 +377,101 @@ func TestBombScoreMultiplier(t *testing.T) {
 		if s != expected {
 			t.Errorf("winner %s score %d, want %d (bomb double)", w, s, expected)
 		}
+	}
+}
+
+// 新增测试：四张王（点数可能不同）应被识别为炸弹，并对得分加倍。
+func TestFourJokerBomb(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"P0", "P1", "P2", "P3"}
+	cfg := game.GameConfig{BaseScore: 2}
+	if err := e.Init(players, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	bomb := game.Cards{
+		game.NewCard(game.Joker, game.RankSmallJoker),
+		game.NewCard(game.Joker, game.RankSmallJoker),
+		game.NewCard(game.Joker, game.RankBigJoker),
+		game.NewCard(game.Joker, game.RankBigJoker),
+	}
+	single := game.NewCard(game.Spade, game.Rank3)
+
+	hand := append(bomb, single)
+	e.playerCards = map[string]game.Cards{
+		"P0": hand,
+		"P1": game.Cards{game.NewCard(game.Heart, game.Rank4)},
+		"P2": game.Cards{game.NewCard(game.Club, game.Rank6)},
+		"P3": game.Cards{game.NewCard(game.Diamond, game.Rank7)},
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0
+
+	bombData, _ := json.Marshal(bomb)
+	act1 := game.Action{
+		Type:     game.ActionPlayCards,
+		PlayerID: "P0",
+		Data:     json.RawMessage(bombData),
+	}
+	res1, err := e.HandleAction(act1)
+	if err != nil || !res1.Valid {
+		t.Fatalf("joker bomb play invalid: %v %v", err, res1.Message)
+	}
+
+	singleData, _ := json.Marshal(game.Cards{single})
+	act2 := game.Action{
+		Type:     game.ActionPlayCards,
+		PlayerID: "P0",
+		Data:     json.RawMessage(singleData),
+	}
+	res2, err := e.HandleAction(act2)
+	if err != nil || !res2.Valid || !res2.GameOver {
+		t.Fatalf("final play invalid: %v %v", err, res2.Message)
+	}
+
+	result := e.GetResult()
+	if result == nil {
+		t.Fatal("no result")
+	}
+	expected := cfg.BaseScore * 2 // 天王炸弹也应加倍
+	for _, w := range result.Winners {
+		s := result.Scores[w]
+		if s != expected {
+			t.Errorf("winner %s score %d, want %d (joker bomb double)", w, s, expected)
+		}
+	}
+}
+
+// 新增测试：贡牌时检查受贡方是否有更大的牌可用于还贡。
+func TestGongCardHasReturn(t *testing.T) {
+	eng := New().(*Engine)
+	if err := eng.Init([]string{"p0", "p1", "p2", "p3"}, game.GameConfig{BaseScore: 1}); err != nil {
+		t.Fatal(err)
+	}
+	eng.lastLoser = "p0"
+	eng.lastWinner = "p2"
+
+	eng.playerCards["p0"] = game.Cards{
+		game.NewCard(game.Spade, game.RankA),
+		game.NewCard(game.Heart, game.Rank4),
+	}
+	eng.playerCards["p2"] = game.Cards{
+		game.NewCard(game.Diamond, game.Rank5),
+		game.NewCard(game.Club, game.Rank3),
+		game.NewCard(game.Heart, game.RankJ),
+		game.NewCard(game.Spade, game.RankQ),
+	}
+	sort.Sort(eng.playerCards["p0"])
+	sort.Sort(eng.playerCards["p2"])
+
+	_, _, card, hasGong, err := eng.GongCard()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if card.Rank != game.Rank4 {
+		t.Fatalf("expected offered card rank 4, got %d", card.Rank)
+	}
+	if !hasGong {
+		t.Fatal("expected receiver to have a larger card for return")
 	}
 }

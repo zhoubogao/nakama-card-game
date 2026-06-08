@@ -2,6 +2,7 @@ package niuniu
 
 import (
 	"encoding/json"
+	"sort"
 	"testing"
 
 	"nakama-card-game/server/game"
@@ -332,5 +333,68 @@ func TestBiddingTie(t *testing.T) {
 	bid("p3", 3)
 	if e.banker != "p1" && e.banker != "p2" {
 		t.Errorf("expected banker p1 or p2, got %s", e.banker)
+	}
+}
+
+// 新增测试：同牛型时逐张比最大点数
+func TestHandMaxCompare(t *testing.T) {
+	handA := game.Cards{
+		game.NewCard(game.Spade, game.RankK),
+		game.NewCard(game.Spade, game.RankQ),
+		game.NewCard(game.Spade, game.Rank5),
+		game.NewCard(game.Heart, game.Rank3),
+		game.NewCard(game.Heart, game.Rank4),
+	}
+	handB := game.Cards{
+		game.NewCard(game.Diamond, game.RankK),
+		game.NewCard(game.Diamond, game.RankQ),
+		game.NewCard(game.Diamond, game.Rank2),
+		game.NewCard(game.Diamond, game.Rank3),
+		game.NewCard(game.Diamond, game.Rank4),
+	}
+	if handMaxCompare(handA, handB) <= 0 {
+		t.Fatalf("expected handA > handB")
+	}
+}
+
+// 新增测试：牌型及点数完全一致时，庄家胜
+func TestOxTieBreakDealerWins(t *testing.T) {
+	eng := New().(*Engine)
+	if err := eng.Init([]string{"a", "b"}, game.GameConfig{BaseScore: 1}); err != nil {
+		t.Fatal(err)
+	}
+	// 两副完全相同点数的牌型
+	eng.playerCards["a"] = game.Cards{
+		game.NewCard(game.Spade, game.RankK),
+		game.NewCard(game.Spade, game.RankQ),
+		game.NewCard(game.Spade, game.Rank6),
+		game.NewCard(game.Spade, game.Rank4),
+		game.NewCard(game.Spade, game.RankJ),
+	}
+	eng.playerCards["b"] = game.Cards{
+		game.NewCard(game.Diamond, game.RankK),
+		game.NewCard(game.Diamond, game.RankQ),
+		game.NewCard(game.Diamond, game.Rank6),
+		game.NewCard(game.Diamond, game.Rank4),
+		game.NewCard(game.Diamond, game.RankJ),
+	}
+	sort.Sort(eng.playerCards["a"])
+	sort.Sort(eng.playerCards["b"])
+
+	eng.bids["a"] = 1
+	eng.bids["b"] = 1
+	eng.banker = "a"
+	eng.oxTypes["a"] = calcOxType(eng.playerCards["a"])
+	eng.oxTypes["b"] = calcOxType(eng.playerCards["b"])
+	eng.computeResult()
+
+	if eng.result == nil {
+		t.Fatal("expected result")
+	}
+	if eng.result.Scores["a"] != 1 {
+		t.Fatalf("banker should win 1, got %d", eng.result.Scores["a"])
+	}
+	if eng.result.Scores["b"] != -1 {
+		t.Fatalf("player should lose 1, got %d", eng.result.Scores["b"])
 	}
 }

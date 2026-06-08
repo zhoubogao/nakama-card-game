@@ -111,11 +111,16 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 				}
 			}
 
-			// 同分时比较牛型大小
+			// 同分时比较牛型大小，再比较手牌最大点
 			e.banker = bestPlayers[0]
 			for _, pid := range bestPlayers[1:] {
-				if compareOx(e.oxTypes[pid], e.oxTypes[e.banker]) > 0 {
+				cmpOx := compareOx(e.oxTypes[pid], e.oxTypes[e.banker])
+				if cmpOx > 0 {
 					e.banker = pid
+				} else if cmpOx == 0 {
+					if handMaxCompare(e.playerCards[pid], e.playerCards[e.banker]) > 0 {
+						e.banker = pid
+					}
 				}
 			}
 
@@ -146,6 +151,7 @@ func (e *Engine) computeResult() {
 		e.oxTypes[pid] = calcOxType(e.playerCards[pid])
 	}
 	bankerOx := e.oxTypes[e.banker]
+	bankerHand := e.playerCards[e.banker]
 
 	winners := make([]string, 0)
 	losers := make([]string, 0)
@@ -157,8 +163,28 @@ func (e *Engine) computeResult() {
 			continue
 		}
 		playerOx := e.oxTypes[pid]
-		// 平局时庄家胜
-		bankerWins := compareOx(bankerOx, playerOx) >= 0
+		playerHand := e.playerCards[pid]
+
+		// 先比较牌型等级，等级相同比较最大牌；若仍相同，庄家胜
+		var bankerWins bool
+		cmpOx := compareOx(bankerOx, playerOx)
+		if cmpOx > 0 {
+			bankerWins = true
+		} else if cmpOx < 0 {
+			bankerWins = false
+		} else {
+			// 牌型等级相同，比较手牌中最大的点数（从大到小逐张比较）
+			hcmp := handMaxCompare(bankerHand, playerHand)
+			if hcmp > 0 {
+				bankerWins = true
+			} else if hcmp < 0 {
+				bankerWins = false
+			} else {
+				// 完全平局 => 庄家胜
+				bankerWins = true
+			}
+		}
+
 		multiplier := int64(e.bids[pid])
 		if multiplier == 0 {
 			multiplier = 1
@@ -218,6 +244,28 @@ func compareOx(a, b string) int {
 	}
 	if oa < ob {
 		return -1
+	}
+	return 0
+}
+
+// handMaxCompare 比较两手牌的“最大牌”，由大到小逐张比较点数。
+// 返回 1 表示 a > b，-1 表示 a < b，0 表示两手牌的牌点完全一致。
+func handMaxCompare(a, b game.Cards) int {
+	ra := make([]int, len(a))
+	rb := make([]int, len(b))
+	for i := range a {
+		ra[i] = int(a[i].Rank)
+		rb[i] = int(b[i].Rank)
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(ra)))
+	sort.Sort(sort.Reverse(sort.IntSlice(rb)))
+	for i := 0; i < len(ra) && i < len(rb); i++ {
+		if ra[i] > rb[i] {
+			return 1
+		}
+		if ra[i] < rb[i] {
+			return -1
+		}
 	}
 	return 0
 }

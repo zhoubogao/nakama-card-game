@@ -20,6 +20,10 @@ type Engine struct {
 	config         game.GameConfig
 	bombMultiplier int64 // 炸弹倍率
 
+	// 记录上一局的输赢，用于贡牌逻辑
+	lastLoser  string
+	lastWinner string
+
 	gameOver bool
 	result   *game.GameResult
 }
@@ -55,6 +59,8 @@ func (e *Engine) Init(players []string, config game.GameConfig) error {
 	e.gameOver = false
 	e.bombMultiplier = 1
 	e.playerCards = make(map[string]game.Cards)
+	e.lastLoser = ""
+	e.lastWinner = ""
 	return nil
 }
 
@@ -116,6 +122,19 @@ func isBomb(cards game.Cards) bool {
 	return true
 }
 
+// isFourJokerBomb 检测四张全是王（天王炸弹），不计点数是否相同。
+func isFourJokerBomb(cards game.Cards) bool {
+	if len(cards) != 4 {
+		return false
+	}
+	for _, c := range cards {
+		if c.Suit != game.Joker {
+			return false
+		}
+	}
+	return true
+}
+
 func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 	if e.phase != game.PhasePlaying {
 		return &game.ActionResult{Valid: false, Message: "not in playing phase"}, nil
@@ -137,7 +156,7 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 		sort.Sort(newHand)
 
 		// 炸弹加成
-		if isBomb(cards) {
+		if isBomb(cards) || isFourJokerBomb(cards) {
 			e.bombMultiplier *= 2
 		}
 
@@ -160,6 +179,13 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 			e.phase = game.PhaseResult
 			e.gameOver = true
 			e.result = &game.GameResult{Winners: winners, Losers: losers, Scores: scores}
+
+			// 记录输赢，供下一局贡牌使用
+			e.lastWinner = pid
+			if len(losers) > 0 {
+				e.lastLoser = losers[0]
+			}
+
 			return &game.ActionResult{Valid: true, GameOver: true}, nil
 		}
 		e.turnIdx = (e.turnIdx + 1) % len(e.players)
@@ -240,21 +266,62 @@ func removeCards(hand, out game.Cards) game.Cards {
 	return cp
 }
 
-// GongCard returns the gong card details if any.
-// It returns fromPlayer (the player who offers), toPlayer (the receiver),
-// the card, hasGong (true if a gong is required), and err if something is wrong.
+// cardGreater 比较两张卡牌的绝对大小，先比点数，再比花色（Spade > Heart > Club > Diamond）。
+func cardGreater(a, b game.Card) bool {
+	if int(a.Rank) != int(b.Rank) {
+		return int(a.Rank) > int(b.Rank)
+	}
+	return int(a.Suit) > int(b.Suit)
+}
+
+// GongCard 返回贡牌的详细信息。
+// fromPlayer 为上局输家中需要进贡的玩家，
+// toPlayer  为上局赢家（受贡者），
+// card      为进贡的牌（进贡方手牌中最大的一张），
+// hasGong   为 toPlayer 手中是否有更大的牌可用于还贡，若没有则无法还贡。
 func (e *Engine) GongCard() (fromPlayer, toPlayer string, card game.Card, hasGong bool, err error) {
-	return "", "", game.Card{}, false, errors.New("gong not implemented")
+	if e.lastLoser == "" {
+		return "", "", game.Card{}, false, errors.New("gong not implemented: no recent loser")
+	}
+	fromPlayer = e.lastLoser
+	toPlayer = e.lastWinner
+
+	fromHand := e.playerCards[fromPlayer]
+	if len(fromHand) == 0 {
+		return "", "", game.Card{}, false, errors.New("gong: no hand for loser")
+	}
+
+	// 进贡方必须拿出自己手中最大的一张牌
+	offer := fromHand[len(fromHand)-1]
+
+	toHand := e.playerCards[toPlayer]
+	found := false
+	for _, c := range toHand {
+		if cardGreater(c, offer) {
+			found = true
+			break
+		}
+	}
+
+	return fromPlayer, toPlayer, offer, found, nil
 }
 
-// AntiGong returns whether the anti‑gong rule applies at the start of a round.
-// When true, the Gong stage is skipped because the receiver holds two Jokers.
+// AntiGong 判断是否触发抗贡规则：受贡方手中有两张或以上王。
 func (e *Engine) AntiGong() (bool, error) {
-	return false, errors.New("anti-gong not implemented")
+	if e.lastWinner == "" {
+		return false, errors.New("anti-gong: no recent winner")
+	}
+	toHand := e.playerCards[e.lastWinner]
+	count := 0
+	for _, c := range toHand {
+		if c.Suit == game.Joker {
+			count++
+		}
+	}
+	return count >= 2, nil
 }
 
-// FengRenPei returns a card that can be used as the "FengRenPei" wildcard,
-// and a boolean indicating if such a card exists.
+// FengRenPei 返回可作为“逢人配”的牌及是否存在。
 func (e *Engine) FengRenPei() (card game.Card, has bool) {
 	return game.Card{}, false
 }
