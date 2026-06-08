@@ -18,7 +18,6 @@ type Engine struct {
 	playerCards    map[string]game.Cards
 	config         game.GameConfig
 	bombMultiplier int64 // 炸弹倍率
-	hasPlayed      map[string]bool // 是否曾主动出过牌
 
 	gameOver bool
 	result   *game.GameResult
@@ -29,7 +28,6 @@ func New() game.Game {
 		playerCards:    make(map[string]game.Cards),
 		phase:          game.PhaseWaiting,
 		bombMultiplier: 1,
-		hasPlayed:      make(map[string]bool),
 	}
 }
 
@@ -48,7 +46,6 @@ func (e *Engine) Init(players []string, config game.GameConfig) error {
 	e.phase = game.PhaseWaiting
 	e.gameOver = false
 	e.bombMultiplier = 1
-	e.hasPlayed = make(map[string]bool)
 	e.playerCards = make(map[string]game.Cards)
 	return nil
 }
@@ -70,7 +67,6 @@ func (e *Engine) DealCards() error {
 		copy(hand, deck[i*cardsPerPlayer:(i+1)*cardsPerPlayer])
 		sort.Sort(hand)
 		e.playerCards[pid] = hand
-		e.hasPlayed[pid] = false
 	}
 	// 先手为持有 ♠4 的玩家
 	e.turnIdx = 0
@@ -125,8 +121,6 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 		}
 		e.playerCards[action.PlayerID] = newHand
 		sort.Sort(newHand)
-		// 记录该玩家已出过牌
-		e.hasPlayed[action.PlayerID] = true
 
 		// 炸弹加成
 		if isBomb(cards) {
@@ -143,19 +137,9 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 					losers = append(losers, p)
 				}
 			}
-
-			// 关牌检测：若有对手0次出牌，赢家得分翻倍
-			closeMultiplier := int64(1)
-			for _, p := range e.players {
-				if p != action.PlayerID && !e.hasPlayed[p] {
-					closeMultiplier = 2
-					break
-				}
-			}
-
 			scores := map[string]int64{}
-			winnerScore := e.config.BaseScore * e.bombMultiplier * closeMultiplier
-			scores[action.PlayerID] = winnerScore
+			score := e.config.BaseScore * e.bombMultiplier
+			scores[action.PlayerID] = score
 			for _, l := range losers {
 				rem := len(e.playerCards[l])
 				scores[l] = -e.config.BaseScore * int64(rem) * e.bombMultiplier

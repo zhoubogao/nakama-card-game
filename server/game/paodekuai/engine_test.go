@@ -464,6 +464,7 @@ func TestSingleBombDouble(t *testing.T) {
 		t.Fatalf("bomb play invalid: %v %v", err, res1.Message)
 	}
 
+	e.turnIdx = 0 // 重置回合给A
 	singleData, _ := json.Marshal(game.Cards{single})
 	res2, err := e.HandleAction(game.Action{
 		Type:     game.ActionPlayCards,
@@ -528,7 +529,9 @@ func TestDoubleBombQuadruple(t *testing.T) {
 		}
 	}
 	play(bomb1)
+	e.turnIdx = 0
 	play(bomb2)
+	e.turnIdx = 0
 	play(game.Cards{single})
 
 	result := e.GetResult()
