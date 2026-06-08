@@ -544,3 +544,51 @@ func TestDoubleBombQuadruple(t *testing.T) {
 		t.Errorf("winner %s score %d, want %d (two bombs)", winner, s, expected)
 	}
 }
+
+// 新增：AI 在对手 ≤2 张时优先出炸弹
+func TestAIBombWhenOpponentFewCards(t *testing.T) {
+	e := New().(*Engine)
+	players := []string{"A", "B", "C"}
+	cfg := game.GameConfig{BaseScore: 1}
+	if err := e.Init(players, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	// A 持有炸弹与散牌，B 只剩 1 张，C 较为完整
+	e.playerCards = map[string]game.Cards{
+		"A": {
+			game.NewCard(game.Spade, game.Rank5),
+			game.NewCard(game.Heart, game.Rank5),
+			game.NewCard(game.Club, game.Rank5),
+			game.NewCard(game.Diamond, game.Rank5),
+			game.NewCard(game.Spade, game.Rank4),
+		},
+		"B": {game.NewCard(game.Heart, game.Rank6)}, // 对手剩 1 张
+		"C": {game.NewCard(game.Club, game.Rank7)},
+	}
+	e.phase = game.PhasePlaying
+	e.turnIdx = 0 // A
+
+	act, err := e.AIDecide("A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if act.Type != game.ActionPlayCards {
+		t.Fatal("expected PlayCards action")
+	}
+
+	var cards game.Cards
+	if err := json.Unmarshal(act.Data, &cards); err != nil {
+		t.Fatal(err)
+	}
+	if len(cards) != 4 {
+		t.Fatalf("expected bomb with 4 cards, got %d", len(cards))
+	}
+	// 确认是炸弹（同点数）
+	r := cards[0].Rank
+	for _, c := range cards {
+		if c.Rank != r {
+			t.Fatal("not a bomb")
+		}
+	}
+}

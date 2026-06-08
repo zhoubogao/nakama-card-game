@@ -206,7 +206,43 @@ func (e *Engine) AIDecide(playerID string) (game.Action, error) {
 	if len(hand) == 0 {
 		return game.Action{Type: game.ActionPass, PlayerID: playerID}, nil
 	}
-	payload, _ := json.Marshal(game.Cards{hand[0]})
+
+	// 对手快赢时优先出炸弹
+	danger := false
+	for _, pid := range e.players {
+		if pid != playerID && len(e.playerCards[pid]) <= 2 {
+			danger = true
+			break
+		}
+	}
+	if danger {
+		// 统计手牌同点数
+		cnt := map[game.Rank]int{}
+		for _, c := range hand {
+			cnt[c.Rank]++
+		}
+		for rank, n := range cnt {
+			if n == 4 {
+				bomb := make(game.Cards, 0, 4)
+				for _, c := range hand {
+					if c.Rank == rank {
+						bomb = append(bomb, c)
+					}
+				}
+				payload, _ := json.Marshal(bomb)
+				return game.Action{
+					Type:     game.ActionPlayCards,
+					PlayerID: playerID,
+					Data:     json.RawMessage(payload),
+				}, nil
+			}
+		}
+	}
+
+	// 否则出最大的一张牌
+	// 手牌已排序，最后一张最大
+	high := hand[len(hand)-1]
+	payload, _ := json.Marshal(game.Cards{high})
 	return game.Action{
 		Type:     game.ActionPlayCards,
 		PlayerID: playerID,

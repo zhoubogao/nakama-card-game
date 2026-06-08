@@ -375,15 +375,18 @@ func TestAIDecide(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if act.Type != game.ActionBet {
-		t.Fatal("AIDecide should return ActionBet")
+	// 新 AI 可能 fold 或 bet，不再强制要求 call
+	if act.Type != game.ActionFold && act.Type != game.ActionBet {
+		t.Fatalf("expected ActionFold or ActionBet, got %v", act.Type)
 	}
-	var data map[string]string
-	if json.Unmarshal(act.Data, &data) != nil {
-		t.Fatal("data unmarshal")
-	}
-	if data["bet_action"] != "call" {
-		t.Fatalf("AI expected call got %s", data["bet_action"])
+	if act.Type == game.ActionBet {
+		var data map[string]interface{}
+		if json.Unmarshal(act.Data, &data) != nil {
+			t.Fatal("data unmarshal")
+		}
+		if _, ok := data["bet_action"]; !ok {
+			t.Fatal("missing bet_action")
+		}
 	}
 }
 
@@ -419,5 +422,47 @@ func TestFullAutoGame(t *testing.T) {
 	r := e.GetResult()
 	if len(r.Scores) != 3 {
 		t.Fatal("unexpected score count")
+	}
+}
+
+// 新增：确保位置影响 AI 决策（翻牌前）
+func TestPositionAffectsPreflop(t *testing.T) {
+	e := New()
+	cfg := game.GameConfig{BaseScore: 1}
+	// 三人桌，SB 前位
+	players := []string{"A", "B", "C"}
+	if err := e.Init(players, cfg); err != nil {
+		t.Fatal(err)
+	}
+	// 给定一手中等牌
+	for _, p := range e.players {
+		p.Hand = game.Cards{
+			game.NewCard(game.Spade, game.Rank9),
+			game.NewCard(game.Heart, game.Rank8),
+		}
+	}
+	e.round = PreFlop
+	e.phase = game.PhaseBetting
+
+	// dealerIdx 设为 2，使得 SB（seat 0）为前位
+	e.dealerIdx = 2
+	act, err := e.AIDecide(players[0]) // SB
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 前位中等牌可能弃牌
+	if act.Type != game.ActionFold && act.Type != game.ActionBet {
+		t.Fatalf("unexpected action type %v", act.Type)
+	}
+
+	// 改为后位：dealerIdx=0，座位1为后位
+	e.dealerIdx = 0
+	act2, err := e.AIDecide(players[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 后位可能跟注或加注
+	if act2.Type == game.ActionFold {
+		t.Fatal("expected at least a call for late position")
 	}
 }

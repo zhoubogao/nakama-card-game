@@ -430,9 +430,146 @@ func (e *Engine) GetResult() *game.GameResult {
 	return r
 }
 
+// ─── AI 相关：筹码公式 + 位置调整 ───
+
 func (e *Engine) AIDecide(playerID string) (game.Action, error) {
-	sd, _ := json.Marshal(map[string]interface{}{"bet_action": "call"})
-	return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: sd}, nil
+	var p *PlayerState
+	for _, pl := range e.players {
+		if pl.ID == playerID {
+			p = pl
+			break
+		}
+	}
+	if p == nil || p.Folded || p.AllIn {
+		return game.Action{Type: game.ActionFold, PlayerID: playerID}, nil
+	}
+
+	betAction := "call"
+	var amount int64
+
+	// 位置 (0 = dealer, 1 = SB, 2 = BB, …)
+	n := len(e.players)
+	pos := (p.Seat - e.dealerIdx + n) % n
+
+	if e.round == PreFlop {
+		score := chenScore(p.Hand)
+
+		// 位置调整：越晚越激进，越早越保守
+		adj := 0.0
+		if pos >= n-2 {
+			adj = 2.0 // 后位
+		} else if pos <= 2 {
+			adj = -2.0 // 前位
+		}
+		adjScore := float64(score) + adj
+
+		switch {
+		case adjScore < 5:
+			// 直接弃牌
+			return game.Action{Type: game.ActionFold, PlayerID: playerID}, nil
+		case adjScore < 9:
+			betAction = "call"
+		default:
+			betAction = "raise"
+			amount = e.currentBet + e.bigBlind
+			if amount > p.Stack+p.Bet {
+				// 不够加注就 all-in
+				amount = p.Stack + p.Bet
+			}
+		}
+	} else {
+		// 翻牌后简单决策：无条件跟注
+		betAction = "call"
+	}
+
+	// 可以 check 时自动修正
+	if betAction == "call" && p.Bet >= e.currentBet {
+		betAction = "check"
+	}
+
+	data, _ := json.Marshal(map[string]interface{}{
+		"bet_action": betAction,
+		"amount":     amount,
+	})
+	return game.Action{Type: game.ActionBet, PlayerID: playerID, Data: data}, nil
+}
+
+// chenScore 基于 Chen 公式的起手牌强度评估
+func chenScore(hand game.Cards) int {
+	if len(hand) != 2 {
+		return 0
+	}
+	r1, r2 := hand[0].Rank, hand[1].Rank
+	hi, lo := rankIdx(r1), rankIdx(r2)
+	if hi < lo {
+		hi, lo = lo, hi
+	}
+
+	// 基础分：高牌点数
+	score := pointForIdx(hi)
+
+	// 对子
+	if hand[0].Rank == hand[1].Rank {
+		if score*2 < 5 {
+			return 5
+		}
+		return score * 2
+	}
+
+	// 同花
+	if hand[0].Suit == hand[1].Suit {
+		score += 2
+	}
+
+	// 间隔（0 表示相邻，1 表示空一格 … ）
+	gap := hi - lo - 1
+	switch gap {
+	case 0:
+		score += 1
+	case 1:
+		// nothing
+	case 2:
+		score -= 1
+	case 3:
+		score -= 2
+	default:
+		score -= 4
+	}
+
+	if gap <= 1 && pointForIdx(hi) <= 7 && pointForIdx(lo) <= 4 {
+		score--
+	}
+	if score < 0 {
+		score = 0
+	}
+	return score
+}
+
+// rankIdx 返回用于排序的 0~12 索引（与 evalHand 保持一致）
+func rankIdx(r game.Rank) int { return (int(r) + 1) % 13 }
+
+// pointForIdx 把排序索引转换为 Chen 点数
+func pointForIdx(idx int) int {
+	switch idx {
+	case 12:
+		return 10
+	case 11:
+		return 8
+	case 10:
+		return 7
+	case 9:
+		return 6
+	case 8:
+		return 5
+	case 7:
+		return 4
+	case 6:
+		return 3
+	case 5:
+		return 2
+	default:
+		return 1
+	}
 }
 
 func buildDeck() game.Cards {
