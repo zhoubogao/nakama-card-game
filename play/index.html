@@ -33,7 +33,7 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .mode-switch button{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:bold;touch-action:manipulation;transition:.2s}
 .mode-switch .active{background:#ffd740;color:#000;box-shadow:0 0 8px #ffd740}
 .mode-switch button:not(.active){background:#333;color:#fff}
-.leaderboard{width:100%;max-width:500px;background: rgba(13,61,34,0.9);border-radius:16px;padding:16px;margin-top:8px;border:1px solid #4caf50}
+.leaderboard{width:100%;max-width:500px;background: rgba(13,61,34,0.9);backdrop-filter:blur(6px);border-radius:16px;padding:16px;margin-top:8px;border:1px solid #4caf50}
 .leaderboard h3{color:#ffd740;font-size:16px;margin-bottom:10px;text-align:center}
 .leaderboard table{width:100%;border-collapse:collapse;font-size:13px}
 .leaderboard td,.leaderboard th{padding:6px 4px;text-align:center;border-bottom:1px solid #2e7d32}
@@ -41,10 +41,17 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .leaderboard .game-type{text-align:left;padding-left:8px}
 
 /* Table area */
-#table{flex:1;display:none;position:relative;background: repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0px, rgba(0,0,0,0.1) 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 4px), radial-gradient(ellipse at center, #1b5e20, #0a2a1a); min-height:500px;overflow:hidden;border-radius:16px 16px 0 0}
+#table{flex:1;display:none;position:relative;background:
+  repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0px, rgba(0,0,0,0.1) 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 4px),
+  repeating-linear-gradient(-45deg, rgba(0,0,0,0.08) 0px, rgba(0,0,0,0.08) 1px, rgba(255,255,255,0.02) 1px, rgba(255,255,255,0.02) 2px),
+  radial-gradient(ellipse at center, #1b5e20, #0a2a1a);
+  min-height:500px;overflow:hidden;border-radius:16px 16px 0 0;
+  box-shadow:0 0 30px rgba(255,215,0,0.25), 0 0 10px rgba(255,215,0,0.1) inset;
+  border:2px solid rgba(255,215,0,0.4);
+}
 #table-top{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:linear-gradient(180deg,#0d3d22,#0a2a1a);z-index:2;border-bottom:1px solid #4caf50}
 #table-top button{background:linear-gradient(135deg,#c62828,#b71c1c);color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:13px;touch-action:manipulation;box-shadow:0 2px 5px rgba(0,0,0,0.4);transition:.2s}
-#table-top button:hover{background:#e53935}
+#table-top button:hover{background:#e53935;box-shadow:0 0 12px rgba(255,100,100,0.7)}
 #match-info{font-size:14px;color:#ffcc80}
 #table-gold{font-size:14px;color:#ffab40;margin-left:8px}
 .game-table{display:none;position:relative;flex-direction:column;height:100%}
@@ -63,16 +70,33 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 @keyframes flip{0%{transform:rotateY(0)}50%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}
 #last-play-info{font-size:14px;color:#ffcc80;margin-top:8px}
 #phase-msg{font-size:16px;color:#fff;margin-top:6px}
-#my-hand{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);display:flex;gap:1px;flex-wrap:nowrap;touch-action:manipulation}
-.hand-card{width:46px;height:68px;background:linear-gradient(145deg,#ffffff,#f0f0f0);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition:.15s;border:2px solid #ddd;flex-shrink:0;touch-action:manipulation;box-shadow:0 4px 8px rgba(0,0,0,0.4)}
-.hand-card:hover{transform:translateY(-6px)}
-.hand-card.sel{transform:translateY(-20px);border-color:#ffd740;box-shadow:0 6px 16px rgba(255,215,0,0.8)}
+#my-hand{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);display:flex;gap:1px;flex-wrap:nowrap;touch-action:manipulation;perspective:450px}
+.hand-card{width:46px;height:68px;background:linear-gradient(145deg,#ffffff,#f0f0f0);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition: transform 0.15s, box-shadow 0.15s;border:2px solid #ddd;flex-shrink:0;touch-action:manipulation;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.7), 0 6px 12px rgba(0,0,0,0.5), 0 2px 4px rgba(0,0,0,0.3);
+  transform: rotateY(0deg) translateY(0px);
+  transform-style: preserve-3d;
+}
+.hand-card:hover{transform: rotateY(6deg) translateY(-6px); box-shadow: inset 0 0 0 2px rgba(255,255,255,1), 0 10px 20px rgba(0,0,0,0.6), 0 3px 6px rgba(0,0,0,0.4)}
+.hand-card.sel{transform: rotateY(4deg) translateY(-20px);border-color:#ffd740;
+  box-shadow: inset 0 0 0 2px rgba(255,215,0,0.7), 0 10px 25px rgba(255,215,0,0.8), 0 6px 12px rgba(0,0,0,0.5);
+}
 .hand-card.red{color:#d32f2f}.hand-card.black{color:#212121}.hand-card.joker{background:#fff9c4}
+.hard-card.fly-out{animation: flyCardOut 0.35s ease-out forwards}
+@keyframes flyCardOut {
+  0%{transform: rotateY(0deg) translateY(0px) scale(1); opacity:1}
+  100%{transform: rotateY(0deg) translateY(30px) scale(0.8); opacity:0}
+}
+.hidden{background-image: repeating-linear-gradient(45deg, #555 0px, #555 2px, #444 2px, #444 4px); color:#fff; font-weight:bold}
+.opp-area.pulse-turn{ animation: pulseTurn 0.9s infinite }
+@keyframes pulseTurn {
+  0%,100%{ box-shadow: 0 0 6px gold; border-radius:8px }
+  50%{ box-shadow: 0 0 20px gold; border-radius:8px }
+}
 #actions{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:5}
-.act-btn{padding:12px 24px;border:none;border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer;transition:.2s;touch-action:manipulation;box-shadow:0 4px 8px rgba(0,0,0,0.3);background:linear-gradient(135deg,#66bb6a,#43a047)}
-.act-btn:hover{transform:scale(1.05); background:linear-gradient(135deg,#81c784,#66bb6a)}
-.bid-btn{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;margin:0 4px;font-size:14px;touch-action:manipulation;background:linear-gradient(135deg,#ff9800,#f57c00);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
-.bid-btn:hover{background:linear-gradient(135deg,#ffb74d,#ff9800)}
+.act-btn{padding:12px 24px;border:none;border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer;transition: transform 0.2s, box-shadow 0.2s, background 0.2s;touch-action:manipulation;box-shadow:0 4px 8px rgba(0,0,0,0.3);background:linear-gradient(135deg,#66bb6a,#43a047);color:#fff}
+.act-btn:hover{transform:scale(1.05);background:linear-gradient(135deg,#81c784,#66bb6a);box-shadow:0 0 18px rgba(102,187,106,0.9)}
+.bid-btn{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;margin:0 4px;font-size:14px;touch-action:manipulation;background:linear-gradient(135deg,#ff9800,#f57c00);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition: transform .2s, box-shadow .2s, background .2s}
+.bid-btn:hover{background:linear-gradient(135deg,#ffb74d,#ff9800); box-shadow:0 0 16px rgba(255,152,0,0.9)}
 
 /* Doudizhu history */
 #ddz-history{position:absolute;top:80px;right:10px;width:180px;max-height:160px;overflow-y:auto;background:rgba(0,0,0,0.7);border-radius:8px;padding:6px;font-size:11px;color:#cfd8dc;z-index:3;border:1px solid #4caf50}
@@ -96,11 +120,11 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .texas-player .chips{font-size:12px;color:#81c784}
 .texas-player .hole{display:flex;gap:4px;justify-content:center;margin:4px 0}
 .texas-player .hole div{width:36px;height:48px;border-radius:6px;background:linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 2px 5px rgba(0,0,0,0.4)}
-.texas-player .hole div.hidden{background:#666;color:#fff}
+.texas-player .hole div.hidden{background: repeating-linear-gradient(45deg, #555 0px, #555 2px, #444 2px, #444 4px); color:#fff}
 .texas-player .status{font-size:11px;color:#ffcc80}
 .texas-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
-.texas-controls button{padding:10px 18px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;background:linear-gradient(135deg,#4caf50,#388e3c);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
-.texas-controls button:hover{background:linear-gradient(135deg,#66bb6a,#43a047);transform:scale(1.05)}
+.texas-controls button{padding:10px 18px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;background:linear-gradient(135deg,#4caf50,#388e3c);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition: transform .2s, box-shadow .2s}
+.texas-controls button:hover{background:linear-gradient(135deg,#66bb6a,#43a047);transform:scale(1.05);box-shadow:0 0 16px rgba(102,187,106,0.9)}
 .texas-info{color:#c8e6c9;font-size:13px;text-align:center;min-height:20px}
 
 /* Zhaijinhua */
@@ -110,27 +134,27 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .zjh-player .name{font-size:13px;color:#c8e6c9}
 .zjh-player .cards{display:flex;gap:4px;justify-content:center;margin:4px 0}
 .zjh-player .cards div{width:40px;height:52px;border-radius:6px;background:linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;box-shadow:0 2px 5px rgba(0,0,0,0.4)}
-.zjh-player .cards div.hidden{background:#666;color:#fff}
-.zjh-player.flashed .cards div{animation: flashCard 0.6s ease-in-out}
+.zjh-player .cards div.hidden{background: repeating-linear-gradient(45deg, #555 0px, #555 2px, #444 2px, #444 4px); color:#fff}
+.zjh-player.flashed .cards div{ animation: flashCard 0.6s ease-in-out}
 @keyframes flashCard {
   0%{transform:scale(1); box-shadow:0 0 0px gold}
   50%{transform:scale(1.2); box-shadow:0 0 15px gold}
   100%{transform:scale(1); box-shadow:0 0 0px gold}
 }
 .zjh-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
-.zjh-controls button{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;background:linear-gradient(135deg,#ff9800,#f57c00);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
-.zjh-controls button:hover{background:linear-gradient(135deg,#ffb74d,#ff9800);transform:scale(1.05)}
+.zjh-controls button{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;background:linear-gradient(135deg,#ff9800,#f57c00);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition: transform .2s, box-shadow .2s}
+.zjh-controls button:hover{background:linear-gradient(135deg,#ffb74d,#ff9800);transform:scale(1.05);box-shadow:0 0 16px rgba(255,152,0,0.9)}
 .zjh-info{color:#c8e6c9;font-size:13px;text-align:center}
 .zjh-player.zjh-special{border:2px solid #ffd740;border-radius:8px;padding:4px;background:#2e7d32}
 .zjh-player .hand-type{font-size:11px;color:#ffd740;margin-top:2px}
 
 /* Result */
 #result-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);z-index:100;justify-content:center;align-items:center;flex-direction:column}
-#result-box{background:linear-gradient(135deg,#1a237e,#000051);padding:30px;border-radius:20px;text-align:center;max-width:320px;box-shadow:0 10px 30px rgba(0,0,0,0.8);border:2px solid #ffd740}
+#result-box{background:linear-gradient(135deg,#1a237e,#000051);padding:30px;border-radius:20px;text-align:center;max-width:320px;box-shadow:0 10px 30px rgba(0,0,0,0.8);border:2px solid #ffd740; backdrop-filter:blur(8px)}
 #result-box h2{font-size:30px;margin-bottom:10px}
 #result-box p{font-size:14px;color:#bdbdbd;margin-bottom:16px}
-#result-box button{padding:12px 30px;font-size:16px;background:linear-gradient(135deg,#ffd740,#ffab00);border:none;border-radius:10px;cursor:pointer;touch-action:manipulation;color:#000;font-weight:bold;box-shadow:0 4px 10px rgba(0,0,0,0.5);transition:.2s}
-#result-box button:hover{transform:scale(1.05)}
+#result-box button{padding:12px 30px;font-size:16px;background:linear-gradient(135deg,#ffd740,#ffab00);border:none;border-radius:10px;cursor:pointer;touch-action:manipulation;color:#000;font-weight:bold;box-shadow:0 4px 10px rgba(0,0,0,0.5);transition: transform .2s, box-shadow .2s}
+#result-box button:hover{transform:scale(1.05);box-shadow:0 0 20px rgba(255,215,0,0.9)}
 
 /* Spring special effect */
 #result-box.spring-text h2{color:#ffeb3b; text-shadow:0 0 8px #ffeb3b}
@@ -140,6 +164,13 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .confetti-wrapper{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:200;overflow:hidden}
 .confetti-piece{position:absolute;width:10px;height:10px;animation:confetti-fall linear forwards;border-radius:2px}
 @keyframes confetti-fall{0%{transform:translateY(0) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+
+/* Coin rain */
+.coin-piece{position:absolute; font-size:24px; animation:coinRain linear forwards; user-select:none}
+@keyframes coinRain{
+  0%{transform:translateY(0) rotate(0deg);opacity:1}
+  100%{transform:translateY(110vh) rotate(720deg);opacity:0}
+}
 
 /* Screen shake */
 body.shake{animation: shake 0.4s ease-in-out}
@@ -151,6 +182,10 @@ body.shake{animation: shake 0.4s ease-in-out}
   80%{transform:translate(2px,-4px)}
   100%{transform:translate(0)}
 }
+
+/* Bomb flash */
+#bomb-flash{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,0,0,0.3);z-index:210;pointer-events:none;opacity:0;transition:opacity 0.1s}
+#bomb-flash.active{opacity:1}
 
 /* Achievement overlay */
 #achieve-overlay{position:fixed;top:30%;left:50%;transform:translate(-50%,0);background:#1a237e;color:#ffd740;padding:20px 30px;border-radius:16px;z-index:250;text-align:center;box-shadow:0 0 20px gold;border:2px solid gold;display:none}
@@ -248,6 +283,7 @@ body.shake{animation: shake 0.4s ease-in-out}
   <div id="achieve-name" style="font-size:24px;font-weight:bold;margin:8px 0"></div>
   <div style="font-size:14px">成就解锁!</div>
 </div>
+<div id="bomb-flash"></div>
 
 <script>
 // ═══ GLOBAL ═══
@@ -489,6 +525,7 @@ let bombCount = parseInt(localStorage.getItem('bombCount')||'0');
 function incBombCount(){
   bombCount++;
   localStorage.setItem('bombCount',bombCount);
+  triggerBombFlash();
   if(bombCount >= 5 && !achievements.bombKing){
     achievements.bombKing = true;
     saveAchievements();
@@ -522,6 +559,7 @@ function showAchievementNotification(icon,name){
   document.getElementById('achieve-name').textContent = name;
   document.getElementById('achieve-overlay').style.display = 'block';
   spawnConfetti();
+  spawnCoinRain();
   setTimeout(()=>{
     document.getElementById('achieve-overlay').style.display = 'none';
   }, 3000);
@@ -613,6 +651,8 @@ function aiBeat(hand,last){const h=hist(hand);if(last.t===HT.SINGLE||last.t===HT
 let engine, myHand=[], selected=[];
 const myId='me', aiIds=['ai1','ai2'];
 let ddzHistory = [];
+let animatingDoudizhuPlay = false;
+
 function addDdzHistory(pid,action,cards){
   const name = pid===myId?'你':(pid===aiIds[0]?'AI2':'AI3');
   ddzHistory.push({name,action,cards:cards||[]});
@@ -705,6 +745,12 @@ function updateDoudizhuUI(){
   else document.getElementById('bottom-cards').textContent='';
   if(e.lastPlay)document.getElementById('last-play-info').textContent=(e.lastPlayer===myId?'你':(e.lastPlayer===aiIds[0]?'AI2':'AI3'))+' 出了 ['+handTypeStr(e.lastPlay.type)+'] '+e.lastPlay.cards.map(cardStr).join(' ');
   else document.getElementById('last-play-info').textContent='';
+
+  const opp1 = document.getElementById('opp1');
+  const opp2 = document.getElementById('opp2');
+  if(opp1) opp1.classList.toggle('pulse-turn', e.turn === aiIds[0]);
+  if(opp2) opp2.classList.toggle('pulse-turn', e.turn === aiIds[1]);
+
   renderDoudizhuHand();
   const isDoubling = e.phase===PH.DOUBLING && e.turn===myId;
   const isPlay=e.phase===PH.PLAYING&&e.turn===myId;
@@ -718,10 +764,44 @@ function updateDoudizhuUI(){
 }
 function renderDoudizhuHand(){
   const c=document.getElementById('my-hand');
-  c.innerHTML=myHand.map((s,i)=>{const isRed=s[0]==='H'||s[0]==='D';const isJoker=s==='SJ'||s==='BJ';const display=isJoker?(s==='SJ'?'🃏':'👑'):(s.slice(1)+(s[0]==='S'?'♠':s[0]==='H'?'♥':s[0]==='D'?'♦':'♣'));return`<div class="hand-card${isRed?' red':' black'}${isJoker?' joker':''}${selected.includes(i)?' sel':''}" onclick="toggleCard(${i})">${display}</div>`;}).join('');
+  c.innerHTML=myHand.map((s,i)=>{const isRed=s[0]==='H'||s[0]==='D';const isJoker=s==='SJ'||s==='BJ';const display=isJoker?(s==='SJ'?'🃏':'👑'):(s.slice(1)+(s[0]==='S'?'♠':s[0]==='H'?'♥':s[0]==='D'?'♦':'♣'));return`<div class="hand-card${isRed?' red':' black'}${isJoker?' joker':''}${selected.includes(i)?' sel':''}" onclick="toggleCard(${i})" data-index="${i}">${display}</div>`;}).join('');
 }
 function toggleCard(i){const idx=selected.indexOf(i);if(idx>=0)selected.splice(idx,1);else selected.push(i);renderDoudizhuHand();}
-function doDoudizhuPlay(){if(!selected.length)return;const cards=selected.sort((a,b)=>a-b).map(i=>myHand[i]);const r=handleAction(engine,{type:'play',pid:myId,cards});if(!r.valid){alert(r.msg);return;}selected=[];myHand=engine.hands[myId].map(cardStr);addDdzHistory(myId,'出牌',cards);updateDoudizhuUI();if(r.gameOver)showDoudizhuResult();else runAI();}
+function triggerBombFlash(){
+  const flash = document.getElementById('bomb-flash');
+  if(!flash) return;
+  flash.classList.add('active');
+  setTimeout(()=>flash.classList.remove('active'), 250);
+}
+function doDoudizhuPlay(){
+  if(animatingDoudizhuPlay) return;
+  if(!selected.length) return;
+  animatingDoudizhuPlay = true;
+  // find selected card elements (may be previous render)
+  const handEls = document.querySelectorAll('#my-hand .hand-card.sel');
+  if(handEls.length > 0){
+    handEls.forEach(el => el.classList.add('fly-out'));
+    const lastEl = handEls[handEls.length-1];
+    lastEl.addEventListener('animationend', function handler(){
+      lastEl.removeEventListener('animationend', handler);
+      animatingDoudizhuPlay = false;
+      performDoudizhuPlayAction();
+    }, {once:true});
+  } else {
+    animatingDoudizhuPlay = false;
+    performDoudizhuPlayAction();
+  }
+}
+function performDoudizhuPlayAction(){
+  const cards = selected.sort((a,b)=>a-b).map(i=>myHand[i]);
+  const r=handleAction(engine,{type:'play',pid:myId,cards});
+  if(!r.valid){alert(r.msg); selected=[]; updateDoudizhuUI(); return;}
+  selected=[];
+  myHand=engine.hands[myId].map(cardStr);
+  addDdzHistory(myId,'出牌',cards);
+  updateDoudizhuUI();
+  if(r.gameOver)showDoudizhuResult(); else runAI();
+}
 function doDoudizhuPass(){const r=handleAction(engine,{type:'pass',pid:myId});if(!r.valid){alert(r.msg);return;}addDdzHistory(myId,'不出',[]);updateDoudizhuUI();runAI();}
 function doBid(s){handleAction(engine,{type:'bid',pid:myId,score:s});updateDoudizhuUI();runAI();}
 function doDouble(d){handleAction(engine,{type:'double',pid:myId,double:d});updateDoudizhuUI();runAI();}
@@ -1726,6 +1806,21 @@ function triggerShake(){
   document.body.classList.add('shake');
   setTimeout(()=> document.body.classList.remove('shake'), 500);
 }
+function spawnCoinRain(){
+  const cw = document.createElement('div');
+  cw.className = 'confetti-wrapper';
+  for(let i=0;i<25;i++){
+    const coin = document.createElement('div');
+    coin.className = 'coin-piece';
+    coin.textContent = '💰';
+    coin.style.left = Math.random()*100+'%';
+    coin.style.animationDelay = Math.random()*1.5+'s';
+    coin.style.animationDuration = (2+Math.random()*2)+'s';
+    cw.appendChild(coin);
+  }
+  document.body.appendChild(cw);
+  setTimeout(()=>cw.remove(), 3500);
+}
 function showResult(game, win, detail=''){
   updateStreak(win);
   recordResult(game, win);
@@ -1735,7 +1830,7 @@ function showResult(game, win, detail=''){
   titleEl.style.color = win ? '#ffd740' : '#90a4ae';
   scoreEl.textContent = detail;
   document.getElementById('result-overlay').style.display = 'flex';
-  if(win) spawnConfetti();
+  if(win) { spawnConfetti(); spawnCoinRain(); }
   triggerShake();
 }
 function spawnConfetti(){
