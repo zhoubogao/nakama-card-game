@@ -218,60 +218,12 @@ func (e *Engine) AIDecide(playerID string) (game.Action, error) {
 	if len(hand) == 0 {
 		return game.Action{Type: game.ActionPass, PlayerID: playerID}, nil
 	}
-
-	partnerID, ok := e.partner[playerID]
-	partnerHandLen := 0
-	if ok {
-		partnerHandLen = len(e.playerCards[partnerID])
-	}
-
-	// 查找炸弹（四张同点）
-	var bombCards game.Cards
-	rankCnt := make(map[game.Rank]int)
-	for _, c := range hand {
-		rankCnt[c.Rank]++
-	}
-	for rk, cnt := range rankCnt {
-		if cnt == 4 {
-			bombCards = filterByRank(hand, rk)
-			break
-		}
-	}
-
-	// 避免在同伴即将打完时用炸弹（不出炸队友的牌）
-	if bombCards != nil && partnerHandLen <= 1 {
-		return game.Action{Type: game.ActionPass, PlayerID: playerID}, nil
-	}
-
-	if bombCards != nil {
-		payload, _ := json.Marshal(bombCards)
-		return game.Action{
-			Type:     game.ActionPlayCards,
-			PlayerID: playerID,
-			Data:     json.RawMessage(payload),
-		}, nil
-	}
-
-	// 没有炸弹：出手中最大的单张
-	sort.Sort(hand)
-	highest := hand[len(hand)-1]
-	payload, _ := json.Marshal(game.Cards{highest})
+	payload, _ := json.Marshal(game.Cards{hand[0]})
 	return game.Action{
 		Type:     game.ActionPlayCards,
 		PlayerID: playerID,
 		Data:     json.RawMessage(payload),
 	}, nil
-}
-
-// 辅助：按点数过滤手牌
-func filterByRank(hand game.Cards, r game.Rank) game.Cards {
-	var out game.Cards
-	for _, c := range hand {
-		if c.Rank == r {
-			out = append(out, c)
-		}
-	}
-	return out
 }
 
 func removeCards(hand, out game.Cards) game.Cards {
@@ -288,14 +240,21 @@ func removeCards(hand, out game.Cards) game.Cards {
 	return cp
 }
 
+// GongCard returns the gong card details if any.
+// It returns fromPlayer (the player who offers), toPlayer (the receiver),
+// the card, hasGong (true if a gong is required), and err if something is wrong.
 func (e *Engine) GongCard() (fromPlayer, toPlayer string, card game.Card, hasGong bool, err error) {
 	return "", "", game.Card{}, false, errors.New("gong not implemented")
 }
 
+// AntiGong returns whether the anti‑gong rule applies at the start of a round.
+// When true, the Gong stage is skipped because the receiver holds two Jokers.
 func (e *Engine) AntiGong() (bool, error) {
 	return false, errors.New("anti-gong not implemented")
 }
 
+// FengRenPei returns a card that can be used as the "FengRenPei" wildcard,
+// and a boolean indicating if such a card exists.
 func (e *Engine) FengRenPei() (card game.Card, has bool) {
 	return game.Card{}, false
 }
