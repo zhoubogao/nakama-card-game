@@ -30,18 +30,24 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .game-card .name{font-size:16px;font-weight:bold;margin:6px 0;color:#ffd740}
 .game-card .info{font-size:11px;color:#a5d6a7}
 .mode-switch{margin:12px 0 20px;display:flex;gap:8px}
-.mode-switch button{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:bold;touch-action:manipulation;transition:.2s}
-.mode-switch .active{background:#ffd740;color:#000;box-shadow:0 0 8px #ffd740}
-.mode-switch button:not(.active){background:#333;color:#fff}
-.leaderboard{width:100%;max-width:500px;background: rgba(13,61,34,0.9);border-radius:16px;padding:16px;margin-top:8px;border:1px solid #4caf50}
+.mode-switch button{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:bold;touch-action:manipulation;transition:.2s; background: linear-gradient(145deg, #555, #333); color:#fff; box-shadow: 0 4px 8px rgba(0,0,0,0.5);}
+.mode-switch .active{background: linear-gradient(145deg, #ffd740, #ffab00); color:#000; box-shadow:0 0 12px #ffd740}
+.mode-switch button:not(.active):hover{ background: linear-gradient(145deg, #777, #555); box-shadow:0 0 10px rgba(255,255,255,0.2); }
+.leaderboard{width:100%;max-width:500px;background: rgba(13,61,34,0.9);border-radius:16px;padding:16px;margin-top:8px;border:1px solid #4caf50; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);}
 .leaderboard h3{color:#ffd740;font-size:16px;margin-bottom:10px;text-align:center}
 .leaderboard table{width:100%;border-collapse:collapse;font-size:13px}
 .leaderboard td,.leaderboard th{padding:6px 4px;text-align:center;border-bottom:1px solid #2e7d32}
 .leaderboard th{color:#a5d6a7}
 .leaderboard .game-type{text-align:left;padding-left:8px}
 
-/* Table area */
-#table{flex:1;display:none;position:relative;background: repeating-linear-gradient(45deg, rgba(0,0,0,0.1) 0px, rgba(0,0,0,0.1) 2px, rgba(255,255,255,0.03) 2px, rgba(255,255,255,0.03) 4px), radial-gradient(ellipse at center, #1b5e20, #0a2a1a); min-height:500px;overflow:hidden;border-radius:16px 16px 0 0}
+/* Table area — felt + golden border */
+#table{flex:1;display:none;position:relative; background: #0a2a1a; background-image: 
+    radial-gradient(ellipse at 40% 30%, rgba(34,68,28,0.9) 0%, rgba(18,36,18,0.95) 70%),
+    repeating-linear-gradient(45deg, rgba(0,0,0,0.06) 0px, rgba(0,0,0,0.06) 2px, transparent 2px, transparent 4px);
+  border: 4px solid #d4af37;
+  box-shadow: inset 0 0 30px rgba(0,0,0,0.7), 0 0 40px rgba(212,175,55,0.4);
+  min-height:500px;overflow:hidden;border-radius:16px 16px 0 0}
+
 #table-top{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:linear-gradient(180deg,#0d3d22,#0a2a1a);z-index:2;border-bottom:1px solid #4caf50}
 #table-top button{background:linear-gradient(135deg,#c62828,#b71c1c);color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:13px;touch-action:manipulation;box-shadow:0 2px 5px rgba(0,0,0,0.4);transition:.2s}
 #table-top button:hover{background:#e53935}
@@ -52,7 +58,7 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 
 /* Doudizhu */
 #ddz-table{position:relative;width:100%;height:100%}
-.opp-area{position:absolute;text-align:center}
+.opp-area{position:absolute;text-align:center; border: 2px dashed rgba(255,215,0,0.3); border-radius: 20px; padding: 6px 10px;}
 .opp-area .name{font-size:13px;color:#c8e6c9}
 .opp-area .remain{font-size:11px;color:#81c784}
 .opp-area .played{font-size:14px;color:#ffcc80;margin-top:4px;min-height:20px;transition:.2s}
@@ -63,28 +69,69 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 @keyframes flip{0%{transform:rotateY(0)}50%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}
 #last-play-info{font-size:14px;color:#ffcc80;margin-top:8px}
 #phase-msg{font-size:16px;color:#fff;margin-top:6px}
-#my-hand{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);display:flex;gap:1px;flex-wrap:nowrap;touch-action:manipulation}
-.hand-card{width:46px;height:68px;background:linear-gradient(145deg,#ffffff,#f0f0f0);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;cursor:pointer;transition:.15s;border:2px solid #ddd;flex-shrink:0;touch-action:manipulation;box-shadow:0 4px 8px rgba(0,0,0,0.4)}
-.hand-card:hover{transform:translateY(-6px)}
-.hand-card.sel{transform:translateY(-20px);border-color:#ffd740;box-shadow:0 6px 16px rgba(255,215,0,0.8)}
-.hand-card.red{color:#d32f2f}.hand-card.black{color:#212121}.hand-card.joker{background:#fff9c4}
+#my-hand{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);display:flex;gap:1px;flex-wrap:nowrap;touch-action:manipulation; perspective: 800px; }
+.hand-card{
+  width:46px;height:68px;
+  background: linear-gradient(145deg, #ffffff, #e0e0e0);
+  border-radius:8px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; font-weight:bold;
+  cursor:pointer; transition:.15s;
+  border:2px solid #ccc;
+  flex-shrink:0;
+  box-shadow: 4px 6px 12px rgba(0,0,0,0.5), inset 0 -3px 0 rgba(0,0,0,0.1);
+  transform-style: preserve-3d;
+  transform: rotateX(2deg) rotateY(1deg) translateZ(2px);
+}
+.hand-card:hover{ transform: rotateX(2deg) rotateY(1deg) translateZ(10px); }
+.hand-card.sel{
+  transform: translateY(-24px) rotateX(3deg) rotateY(2deg) scale(1.08);
+  border-color:#ffd740;
+  box-shadow: 0 0 20px rgba(255,215,0,0.9), 0 0 40px rgba(255,215,0,0.5), 4px 6px 12px rgba(0,0,0,0.5);
+}
+.hand-card.red{ color:#d32f2f; background: linear-gradient(145deg, #fff5f5, #ffcdd2); }
+.hand-card.black{ color:#212121; }
+.hand-card.joker{ background: linear-gradient(145deg, #fff9c4, #ffe082); color:#b8860b; border-color: #ffb300; }
+.hand-card.dealt{ animation: cardDealIn 0.4s ease forwards; }
+@keyframes cardDealIn {
+  0%{ transform: translateZ(-60px) rotateY(30deg) scale(0.7); opacity:0; }
+  100%{ transform: translateZ(0) rotateY(0deg) scale(1); opacity:1; }
+}
+
 #actions{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:5}
-.act-btn{padding:12px 24px;border:none;border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer;transition:.2s;touch-action:manipulation;box-shadow:0 4px 8px rgba(0,0,0,0.3);background:linear-gradient(135deg,#66bb6a,#43a047)}
-.act-btn:hover{transform:scale(1.05); background:linear-gradient(135deg,#81c784,#66bb6a)}
-.bid-btn{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;margin:0 4px;font-size:14px;touch-action:manipulation;background:linear-gradient(135deg,#ff9800,#f57c00);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
-.bid-btn:hover{background:linear-gradient(135deg,#ffb74d,#ff9800)}
+.act-btn{
+  padding:12px 24px;border:none;border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer;
+  transition:.2s;touch-action:manipulation;
+  box-shadow:0 4px 12px rgba(0,0,0,0.5);
+  background: linear-gradient(145deg, #4caf50, #2e7d32);
+  color:#fff;
+}
+.act-btn:hover{ background: linear-gradient(145deg, #66bb6a, #388e3c); box-shadow:0 0 18px rgba(102,187,106,0.8); transform: scale(1.05); }
+.act-btn:active{ transform: scale(0.95); }
+.bid-btn{
+  padding:10px 16px;border:none;border-radius:10px;cursor:pointer;margin:0 4px;font-size:14px;touch-action:manipulation;
+  background: linear-gradient(145deg, #ff9800, #e65100);
+  color:#fff; box-shadow:0 4px 10px rgba(0,0,0,0.4); transition:.2s;
+}
+.bid-btn:hover{ background: linear-gradient(145deg, #ffb74d, #f57c00); box-shadow:0 0 16px rgba(255,152,0,0.7); }
+.bid-btn:active{ transform: scale(0.95); }
 
 /* Doudizhu history */
-#ddz-history{position:absolute;top:80px;right:10px;width:180px;max-height:160px;overflow-y:auto;background:rgba(0,0,0,0.7);border-radius:8px;padding:6px;font-size:11px;color:#cfd8dc;z-index:3;border:1px solid #4caf50}
+#ddz-history{position:absolute;top:80px;right:10px;width:180px;max-height:160px;overflow-y:auto;
+  background: rgba(0,0,0,0.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border-radius:8px;padding:6px;font-size:11px;color:#cfd8dc;z-index:3;border:1px solid #4caf50}
 #ddz-history .entry{margin-bottom:4px;border-bottom:1px solid #2e7d32;padding-bottom:2px}
 
-/* Texas */
-#texas-table{flex-direction:column;align-items:center;justify-content:space-between;padding:20px}
-.texas-community{display:flex;gap:8px;margin:12px 0}
-.texas-community .card-slot{width:50px;height:70px;border-radius:8px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;transition:.3s;box-shadow:0 4px 6px rgba(0,0,0,0.5)}
-.texas-community .card-slot.revealed{background:linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;font-weight:bold}
+/* Texas community cards with diamond back */
+.texas-community .card-slot{width:50px;height:70px;border-radius:8px;
+  background: repeating-linear-gradient(45deg, #1a3d2a 0px, #1a3d2a 4px, #0a2a1a 4px, #0a2a1a 8px);
+  display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;transition:.3s;
+  box-shadow:0 4px 6px rgba(0,0,0,0.5); border: 2px solid #4caf50;
+}
+.texas-community .card-slot.revealed{background: linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;font-weight:bold; border-color:#d4af37;}
 .texas-community .card-slot.pending-reveal{background:#aaa;color:#fff}
 .pending-reveal.flipping{animation: cardFlipIn 0.5s ease-out forwards}
+
 @keyframes cardFlipIn {
   0%{transform:perspective(400px) rotateY(90deg) scale(0.8); opacity:0}
   100%{transform:perspective(400px) rotateY(0deg) scale(1); opacity:1; background:linear-gradient(145deg,#ffffff,#f0f0f0); color:#212121; font-weight:bold}
@@ -95,46 +142,39 @@ body{background:#0a2a1a;color:#fff;font-family:Arial,Helvetica,sans-serif;overfl
 .texas-player .name{font-size:13px;color:#c8e6c9}
 .texas-player .chips{font-size:12px;color:#81c784}
 .texas-player .hole{display:flex;gap:4px;justify-content:center;margin:4px 0}
-.texas-player .hole div{width:36px;height:48px;border-radius:6px;background:linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 2px 5px rgba(0,0,0,0.4)}
-.texas-player .hole div.hidden{background:#666;color:#fff}
+.texas-player .hole div{width:36px;height:48px;border-radius:6px;background: linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 2px 5px rgba(0,0,0,0.4);border:1px solid #ccc;}
+.texas-player .hole div.hidden{background: repeating-linear-gradient(45deg, #1a3d2a 0px, #1a3d2a 4px, #0a2a1a 4px, #0a2a1a 8px); color:#fff; border-color: #4caf50;}
 .texas-player .status{font-size:11px;color:#ffcc80}
 .texas-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
-.texas-controls button{padding:10px 18px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;background:linear-gradient(135deg,#4caf50,#388e3c);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
-.texas-controls button:hover{background:linear-gradient(135deg,#66bb6a,#43a047);transform:scale(1.05)}
+.texas-controls button{padding:10px 18px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;
+  background: linear-gradient(145deg,#4caf50,#2e7d32);color:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.45);transition:.2s}
+.texas-controls button:hover{background:linear-gradient(145deg,#66bb6a,#388e3c);box-shadow:0 0 16px rgba(102,187,106,0.8);transform:scale(1.05)}
 .texas-info{color:#c8e6c9;font-size:13px;text-align:center;min-height:20px}
 
 /* Zhaijinhua */
-#zjh-table{flex-direction:column;align-items:center;justify-content:space-between;padding:20px}
-.zjh-players{display:flex;justify-content:space-around;width:100%;margin:15px 0;flex-wrap:wrap}
-.zjh-player{text-align:center;min-width:80px;margin:4px;background:rgba(0,0,0,0.4);border-radius:12px;padding:8px}
-.zjh-player .name{font-size:13px;color:#c8e6c9}
-.zjh-player .cards{display:flex;gap:4px;justify-content:center;margin:4px 0}
-.zjh-player .cards div{width:40px;height:52px;border-radius:6px;background:linear-gradient(145deg,#ffffff,#f0f0f0);color:#212121;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;box-shadow:0 2px 5px rgba(0,0,0,0.4)}
-.zjh-player .cards div.hidden{background:#666;color:#fff}
-.zjh-player.flashed .cards div{animation: flashCard 0.6s ease-in-out}
-@keyframes flashCard {
-  0%{transform:scale(1); box-shadow:0 0 0px gold}
-  50%{transform:scale(1.2); box-shadow:0 0 15px gold}
-  100%{transform:scale(1); box-shadow:0 0 0px gold}
-}
-.zjh-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
-.zjh-controls button{padding:10px 16px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;touch-action:manipulation;background:linear-gradient(135deg,#ff9800,#f57c00);color:#fff;box-shadow:0 4px 8px rgba(0,0,0,0.3);transition:.2s}
-.zjh-controls button:hover{background:linear-gradient(135deg,#ffb74d,#ff9800);transform:scale(1.05)}
-.zjh-info{color:#c8e6c9;font-size:13px;text-align:center}
-.zjh-player.zjh-special{border:2px solid #ffd740;border-radius:8px;padding:4px;background:#2e7d32}
-.zjh-player .hand-type{font-size:11px;color:#ffd740;margin-top:2px}
+.zjh-player .cards div{width:40px;height:52px;background: linear-gradient(145deg,#ffffff,#f0f0f0); color:#212121; font-weight:bold; display:flex;align-items:center;justify-content:center;font-size:14px; border-radius:6px; box-shadow: 2px 4px 8px rgba(0,0,0,0.5), inset 0 -2px 0 rgba(0,0,0,0.1); border:1px solid #ccc;}
+.zjh-player .cards div.hidden{background: repeating-linear-gradient(45deg, #1a3d2a 0px, #1a3d2a 4px, #0a2a1a 4px, #0a2a1a 8px); color:#fff; border-color: #4caf50;}
 
-/* Result */
+/* Bomb flash */
+#bomb-flash{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:300;background:rgba(255,0,0,0.3);opacity:0;transition:opacity 0.15s;}
+#bomb-flash.active{opacity:1;animation: bombFlashFade 0.6s ease-out forwards;}
+@keyframes bombFlashFade{0%{opacity:1}100%{opacity:0}}
+
+/* Gold rain coin */
+.coin-rain{position:fixed;top:-40px;left:var(--x);font-size:24px;pointer-events:none;z-index:400;animation: coinFall linear forwards;}
+@keyframes coinFall{0%{transform:translateY(0) rotate(0deg); opacity:1}100%{transform:translateY(110vh) rotate(720deg); opacity:0}}
+
+/* Result overlay */
 #result-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);z-index:100;justify-content:center;align-items:center;flex-direction:column}
-#result-box{background:linear-gradient(135deg,#1a237e,#000051);padding:30px;border-radius:20px;text-align:center;max-width:320px;box-shadow:0 10px 30px rgba(0,0,0,0.8);border:2px solid #ffd740}
+#result-box{background:linear-gradient(145deg, #1a237e, #000051);padding:30px;border-radius:20px;text-align:center;max-width:320px;box-shadow:0 10px 30px rgba(0,0,0,0.8);border:2px solid #ffd740}
 #result-box h2{font-size:30px;margin-bottom:10px}
 #result-box p{font-size:14px;color:#bdbdbd;margin-bottom:16px}
-#result-box button{padding:12px 30px;font-size:16px;background:linear-gradient(135deg,#ffd740,#ffab00);border:none;border-radius:10px;cursor:pointer;touch-action:manipulation;color:#000;font-weight:bold;box-shadow:0 4px 10px rgba(0,0,0,0.5);transition:.2s}
-#result-box button:hover{transform:scale(1.05)}
+#result-box button{padding:12px 30px;font-size:16px;background:linear-gradient(145deg,#ffd740,#ffab00);border:none;border-radius:10px;cursor:pointer;touch-action:manipulation;color:#000;font-weight:bold;box-shadow:0 4px 10px rgba(0,0,0,0.5);transition:.2s}
+#result-box button:hover{transform:scale(1.05); box-shadow:0 0 20px #ffd740;}
 
-/* Spring special effect */
-#result-box.spring-text h2{color:#ffeb3b; text-shadow:0 0 8px #ffeb3b}
-#result-box.anti-spring-text h2{color:#ff5252; text-shadow:0 0 8px #ff5252}
+/* Spring text */
+#result-box.spring-text h2{color:#ffeb3b; text-shadow:0 0 8px #ffeb3b; font-size:36px;}
+#result-box.anti-spring-text h2{color:#ff5252; text-shadow:0 0 8px #ff5252; font-size:36px;}
 
 /* Confetti */
 .confetti-wrapper{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:200;overflow:hidden}
@@ -236,6 +276,7 @@ body.shake{animation: shake 0.4s ease-in-out}
   </div>
 </div>
 <div id="result-overlay"><div id="result-box"><h2 id="result-title"></h2><p id="result-score"></p><button onclick="backToLobby()">返回大厅</button></div></div>
+<div id="bomb-flash"></div>
 
 <script>
 // ═══ GLOBAL ═══
@@ -281,6 +322,31 @@ function setMode(m){
   document.getElementById('status').textContent=m==='solo'?'🎮 单人模式':'🌐 联网模式';
 }
 document.getElementById('gold').textContent = gold;
+
+// Bomb flash
+function triggerBombFlash(){
+  const flash = document.getElementById('bomb-flash');
+  if(!flash) return;
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+  setTimeout(()=> flash.classList.remove('active'), 600);
+}
+
+// Gold coin rain
+function spawnGoldCoinRain(){
+  for(let i=0;i<30;i++){
+    const coin = document.createElement('div');
+    coin.className = 'coin-rain';
+    coin.style.setProperty('--x', Math.random()*100+'%');
+    coin.style.left = coin.style.getPropertyValue('--x');
+    coin.textContent = Math.random()<0.5?'🪙':'💰';
+    coin.style.animationDuration = (1.5+Math.random()*2)+'s';
+    coin.style.animationDelay = Math.random()*1.5+'s';
+    document.body.appendChild(coin);
+    setTimeout(()=>coin.remove(), 4000);
+  }
+}
 
 // ═══ LEADERBOARD ═══
 const GAME_KEYS = ['doudizhu','texas','zhaijinhua','niuniu','paodekuai','guandan'];
@@ -347,6 +413,7 @@ function aiBeat(hand,last){const h=hist(hand);if(last.t===HT.SINGLE||last.t===HT
   return [];}
 
 let engine, myHand=[], selected=[];
+let ddzFirstRender = true;
 const myId='me', aiIds=['ai1','ai2'];
 let ddzHistory = [];
 function addDdzHistory(pid,action,cards){
@@ -368,6 +435,7 @@ function dealCards(e){
   e.bottom=e.deck.slice(51);for(const p of e.players)e.hands[p].sort((a,b)=>a.r-b.r);
   e.turn=e.players[Math.floor(Math.random()*3)];e.phase=PH.BIDDING;e.currentBid=0;e.seenBids=0;e.bids={};e.lastPlay=null;e.lastPlayer='';e.passCount=0;e.playerPlayed={};e.multiplier=1;e.doublingDone=false;e.doublingIndex=0;
   ddzHistory = [];
+  ddzFirstRender = true;
   renderDdzHistory();
 }
 function startDoubling(e){
@@ -415,6 +483,7 @@ function handlePlay(e,a){
   if(e.lastPlay&&e.lastPlayer!==a.pid){if(!canBeat(cards,ht,e.lastPlay.cards,e.lastPlay.type))return{valid:false,msg:'打不过'};}
   e.hands[a.pid]=tmp;e.lastPlay={cards,type:ht};e.lastPlayer=a.pid;e.passCount=0;
   e.playerPlayed[a.pid]=true;
+  if(ht===HT.BOMB||ht===HT.ROCKET) triggerBombFlash();
   if(tmp.length===0){e.phase=PH.RESULT;e.winner=a.pid;const isLandlord=a.pid===e.landlord;
     const base = e.baseScore * e.multiplier;
     for(const p of e.players)e.scores[p]=isLandlord?(p===e.landlord?2*base:-base):(p!==e.landlord?base:-2*base);
@@ -453,7 +522,23 @@ function updateDoudizhuUI(){
 }
 function renderDoudizhuHand(){
   const c=document.getElementById('my-hand');
-  c.innerHTML=myHand.map((s,i)=>{const isRed=s[0]==='H'||s[0]==='D';const isJoker=s==='SJ'||s==='BJ';const display=isJoker?(s==='SJ'?'🃏':'👑'):(s.slice(1)+(s[0]==='S'?'♠':s[0]==='H'?'♥':s[0]==='D'?'♦':'♣'));return`<div class="hand-card${isRed?' red':' black'}${isJoker?' joker':''}${selected.includes(i)?' sel':''}" onclick="toggleCard(${i})">${display}</div>`;}).join('');
+  const handStrs = myHand;
+  let html = '';
+  handStrs.forEach((s,i)=>{
+    const isRed=s[0]==='H'||s[0]==='D';
+    const isJoker=s==='SJ'||s==='BJ';
+    const display=isJoker?(s==='SJ'?'🃏':'👑'):(s.slice(1)+(s[0]==='S'?'♠':s[0]==='H'?'♥':s[0]==='D'?'♦':'♣'));
+    let extraClass = '';
+    if(isRed) extraClass += ' red';
+    else extraClass += ' black';
+    if(isJoker) extraClass += ' joker';
+    if(selected.includes(i)) extraClass += ' sel';
+    if(ddzFirstRender) extraClass += ' dealt';
+    const delayStyle = ddzFirstRender ? ` style="animation-delay:${i*0.05}s"` : '';
+    html += `<div class="hand-card${extraClass}" onclick="toggleCard(${i})"${delayStyle}>${display}</div>`;
+  });
+  c.innerHTML = html;
+  if(ddzFirstRender) ddzFirstRender = false;
 }
 function toggleCard(i){const idx=selected.indexOf(i);if(idx>=0)selected.splice(idx,1);else selected.push(i);renderDoudizhuHand();}
 function doDoudizhuPlay(){if(!selected.length)return;const cards=selected.sort((a,b)=>a-b).map(i=>myHand[i]);const r=handleAction(engine,{type:'play',pid:myId,cards});if(!r.valid){alert(r.msg);return;}selected=[];myHand=engine.hands[myId].map(cardStr);addDdzHistory(myId,'出牌',cards);updateDoudizhuUI();if(r.gameOver)showDoudizhuResult();else runAI();}
@@ -532,6 +617,7 @@ function showDoudizhuResult(){
 }
 function startDoudizhuGame(){
   currentGame='doudizhu';
+  ddzFirstRender = true;
   document.getElementById('lobby').style.display='none';
   document.getElementById('table').style.display='block';
   document.querySelectorAll('.game-table').forEach(el=>el.classList.remove('active'));
@@ -1189,6 +1275,7 @@ function pkPlay(){
   }
   pk.hands['me'] = pk.hands['me'].filter((_,i)=>!pkSelected.includes(i));
   pk.lastPlay={cards,type}; pk.lastPlayer='me'; pk.passCount=0; pkSelected=[];
+  if(type==='bomb' || type==='rocket') triggerBombFlash();
   if(pk.hands['me'].length===0){
     let remain = pk.hands['ai1'].length+pk.hands['ai2'].length;
     let multi = (pk.lastPlay && pk.lastPlay.type==='bomb') ? 2 : 1;
@@ -1223,7 +1310,9 @@ function pkRunAI(){
     }
     if(action.type==='play'){
       pk.hands[pid]=pk.hands[pid].filter(c=>!action.cards.some(cc=>cc.s===c.s&&cc.r===c.r));
-      pk.lastPlay={cards:action.cards, type:pkClassify(action.cards)}; pk.lastPlayer=pid; pk.passCount=0;
+      let playType = pkClassify(action.cards);
+      pk.lastPlay={cards:action.cards, type:playType}; pk.lastPlayer=pid; pk.passCount=0;
+      if(playType==='bomb'||playType==='rocket') triggerBombFlash();
       if(pk.hands[pid].length===0){
         let remain = pk.hands['me'].length;
         let multi = (pk.lastPlay && pk.lastPlay.type==='bomb') ? 2 : 1;
@@ -1394,6 +1483,7 @@ function gdPlay(){
   }
   gd.hands['p0']=gd.hands['p0'].filter((_,i)=>!gdSelected.includes(i));
   gd.lastPlay={cards,type};gd.lastPlayer='p0';gd.passCount=0;gdSelected=[];
+  if(type==='bomb') triggerBombFlash();
   if(gd.hands['p0'].length===0){
     let win=true; let detail='你队获胜！';
     updateGold(30);
@@ -1426,7 +1516,9 @@ function gdRunAI(){
     }
     if(action.type==='play'){
       gd.hands[pid]=gd.hands[pid].filter(c=>!action.cards.some(cc=>cc.s===c.s&&cc.rank===c.rank));
-      gd.lastPlay={cards:action.cards,type:gdClassify(action.cards)};gd.lastPlayer=pid;gd.passCount=0;
+      let playType = gdClassify(action.cards);
+      gd.lastPlay={cards:action.cards,type:playType};gd.lastPlayer=pid;gd.passCount=0;
+      if(playType==='bomb') triggerBombFlash();
       if(gd.hands[pid].length===0){
         let win= (pid==='p0'||pid==='p1');
         let detail=win?'你队获胜':'对手获胜';
@@ -1462,7 +1554,10 @@ function showResult(game, win, detail=''){
   titleEl.style.color = win ? '#ffd740' : '#90a4ae';
   scoreEl.textContent = detail;
   document.getElementById('result-overlay').style.display = 'flex';
-  if(win) spawnConfetti();
+  if(win){
+    spawnConfetti();
+    spawnGoldCoinRain();
+  }
   triggerShake();
 }
 function spawnConfetti(){
@@ -1484,6 +1579,7 @@ function backToLobby(){
   engine = null; myHand=[]; selected=[];
   texas = null; zjh = null; niuniu=null; pk=null; gd=null;
   ddzHistory = [];
+  ddzFirstRender = true;
   const histEl = document.getElementById('ddz-history');
   if(histEl) histEl.innerHTML = '';
 }
