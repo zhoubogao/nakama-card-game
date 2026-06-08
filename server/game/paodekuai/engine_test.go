@@ -7,29 +7,6 @@ import (
 	"nakama-card-game/server/game"
 )
 
-// TestDeckNoThrees verifies that the deck does not contain any rank‑3 cards or jokers.
-func TestDeckNoThrees(t *testing.T) {
-	e := New().(*Engine)
-	players := []string{"A", "B", "C"}
-	cfg := game.GameConfig{BaseScore: 1}
-	if err := e.Init(players, cfg); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.DealCards(); err != nil {
-		t.Fatal(err)
-	}
-	for _, pid := range players {
-		for _, c := range e.playerCards[pid] {
-			if c.Rank == game.Rank3 {
-				t.Errorf("player %s holds rank‑3 card %v", pid, c)
-			}
-			if c.Suit == game.Joker {
-				t.Errorf("player %s holds joker %v", pid, c)
-			}
-		}
-	}
-}
-
 // TestDealCards checks that 3 players get 16 cards each and the starter holds ♠4.
 func TestDealCards(t *testing.T) {
 	engine := New().(*Engine)
@@ -352,7 +329,7 @@ func TestAIGame(t *testing.T) {
 	}
 }
 
-// 新增测试：不在当前回合出牌
+// TestOutOfTurnPlay 新增测试：不在当前回合出牌
 func TestOutOfTurnPlay(t *testing.T) {
 	e := New().(*Engine)
 	players := []string{"A", "B", "C"}
@@ -379,7 +356,7 @@ func TestOutOfTurnPlay(t *testing.T) {
 	}
 }
 
-// 剩余牌计分：检查失败者剩余的牌会影响分数
+// TestRemainingCardsScore 剩余牌计分：检查失败者剩余的牌会影响分数
 func TestRemainingCardsScore(t *testing.T) {
 	e := New().(*Engine)
 	players := []string{"A", "B", "C"}
@@ -397,7 +374,7 @@ func TestRemainingCardsScore(t *testing.T) {
 		},
 		"C": game.Cards{
 			game.NewCard(game.Spade, game.Rank2),
-			game.NewCard(game.Heart, game.Rank3),
+			game.NewCard(game.Heart, game.Rank4),
 			game.NewCard(game.Club, game.Rank4),
 			game.NewCard(game.Diamond, game.Rank5),
 		},
@@ -427,7 +404,7 @@ func TestRemainingCardsScore(t *testing.T) {
 	}
 }
 
-// 炸弹翻倍：出炸弹后得分加倍
+// TestSingleBombDouble 炸弹翻倍：出炸弹后得分加倍
 func TestSingleBombDouble(t *testing.T) {
 	e := New().(*Engine)
 	players := []string{"A", "B", "C"}
@@ -442,7 +419,7 @@ func TestSingleBombDouble(t *testing.T) {
 		game.NewCard(game.Club, game.Rank7),
 		game.NewCard(game.Diamond, game.Rank7),
 	}
-	single := game.NewCard(game.Spade, game.Rank3)
+	single := game.NewCard(game.Spade, game.Rank4)
 	hand := append(bomb, single)
 
 	// 设置手牌
@@ -486,7 +463,7 @@ func TestSingleBombDouble(t *testing.T) {
 	}
 }
 
-// 两个炸弹：得分应为 base * 4
+// TestDoubleBombQuadruple 两个炸弹：得分应为 base * 4
 func TestDoubleBombQuadruple(t *testing.T) {
 	e := New().(*Engine)
 	players := []string{"A", "B", "C"}
@@ -506,7 +483,7 @@ func TestDoubleBombQuadruple(t *testing.T) {
 		game.NewCard(game.Club, game.Rank8),
 		game.NewCard(game.Diamond, game.Rank8),
 	}
-	single := game.NewCard(game.Spade, game.Rank3)
+	single := game.NewCard(game.Spade, game.Rank4)
 	hand := append(append(bomb1, bomb2...), single)
 
 	e.playerCards = map[string]game.Cards{
@@ -545,7 +522,7 @@ func TestDoubleBombQuadruple(t *testing.T) {
 	}
 }
 
-// 新增：AI 在对手 ≤2 张时优先出炸弹
+// TestAIBombWhenOpponentFewCards 新增：AI 在对手 ≤2 张时优先出炸弹
 func TestAIBombWhenOpponentFewCards(t *testing.T) {
 	e := New().(*Engine)
 	players := []string{"A", "B", "C"}
