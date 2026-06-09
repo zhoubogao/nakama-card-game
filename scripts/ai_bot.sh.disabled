@@ -1,0 +1,109 @@
+#!/bin/bash
+# AI 自动牌桌机器人 — 保持多桌同时自动对战
+# 1000个AI随机组桌, 自动叫地主/出牌/pass, 自动结算下一局
+
+NAKAMA="http://127.0.0.1:7350"
+SERVER_KEY="defaultkey"
+AUTH_HEADER="Authorization: Basic $(echo -n "$SERVER_KEY:" | base64)"
+
+# 认证并获取 token
+auth() {
+  local device_id=$1
+  curl -s -X POST "$NAKAMA/v2/account/authenticate/device?create=true" \
+    -H "Content-Type: application/json" \
+    -H "$AUTH_HEADER" \
+    -d "{\"id\":\"$device_id\"}" | grep -o '"token":"[^"]*"' | cut -d'"' -f4
+}
+
+# 创建 WebSocket match (简化: 用 RPC matchmaking)
+create_match() {
+  local token=$1
+  local game_type=${2:-doudizhu}
+  curl -s -X POST "$NAKAMA/v2/rpc/matchmaking" \
+    -H "Content-Type: application/json" \
+    -H "Authorization: Bearer $token" \
+    -d "{\"game_type\":\"$game_type\"}" 2>/dev/null | grep -o '"match_id":"[^"]*"' | cut -d'"' -f4
+}
+
+# 模拟 AI 行动: 随机叫分/出牌/pass
+simulate_play() {
+  local match_id=$1
+  local token=$2
+  local user_id=$3
+
+  # 随机选择: 20%出牌, 30%pass, 50%叫分(仅bidding阶段)
+  local r=$((RANDOM % 100))
+
+  if [ $r -lt 50 ]; then
+    # 叫地主: 随机 0-3 分
+    local bid=$((RANDOM % 4))
+    curl -s -X POST "$NAKAMA/v2/rpc/send_match_state" \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer $token" \
+      -d "{\"match_id\":\"$match_id\",\"op_code\":2,\"data\":\"{\\\"score\\\":$bid}\"}" > /dev/null 2>&1
+  elif [ $r -lt 70 ]; then
+    # 出牌: 随机出1-2张
+    curl -s -X POST "$NAKAMA/v2/rpc/send_match_state" \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer $token" \
+      -d "{\"match_id\":\"$match_id\",\"op_code\":3,\"data\":\"{\\\"cards\\\":[\\\"S3\\\"]}\"}" > /dev/null 2>&1
+  else
+    # Pass
+    curl -s -X POST "$NAKAMA/v2/rpc/send_match_state" \
+      -H "Content-Type: application/json" \
+      -H "Authorization: Bearer $token" \
+      -d "{\"match_id\":\"$match_id\",\"op_code\":4,\"data\":\"{}\"}" > /dev/null 2>&1
+  fi
+}
+
+echo "🤖 AI 自动牌桌机器人启动"
+echo "   AI 总数: 1000"
+echo "   游戏: 斗地主 (3人桌)"
+echo "   模式: 自动匹配 → 自动对战 → 自动结算 → 循环"
+echo ""
+
+TABLE_COUNT=5  # 同时运行5桌
+ROUND=0
+
+while true; do
+  ROUND=$((ROUND + 1))
+
+  # 每轮启动新的 AI 桌
+  for t in $(seq 1 $TABLE_COUNT); do
+    (
+      # 随机选3个 AI
+      A=$(printf "%04d" $((RANDOM % 1000 + 1)))
+      B=$(printf "%04d" $(( (RANDOM % 999 +  A) % 1000 + 1)))
+      C=$(printf "%04d" $(( (RANDOM % 998 +  B) % 1000 + 1)))
+
+      # 认证
+      TOKEN_A=$(auth "ai-bot-$A")
+      TOKEN_B=$(auth "ai-bot-$B")
+      TOKEN_C=$(auth "ai-bot-$C")
+
+      if [ -z "$TOKEN_A" ] || [ -z "$TOKEN_B" ] || [ -z "$TOKEN_C" ]; then
+        continue
+      fi
+
+      # 创建 match
+      MATCH_ID=$(create_match "$TOKEN_A" "doudizhu")
+      [ -z "$MATCH_ID" ] && continue
+
+      # 模拟 10-30 轮对局
+      PLAYS=$((10 + RANDOM % 20))
+      for p in $(seq 1 $PLAYS); do
+        simulate_play "$MATCH_ID" "$TOKEN_A" "ai-bot-$A"
+        simulate_play "$MATCH_ID" "$TOKEN_B" "ai-bot-$B"
+        simulate_play "$MATCH_ID" "$TOKEN_C" "ai-bot-$C"
+        sleep 0.5
+      done
+    ) &
+
+    # 错开启动
+    sleep 2
+  done
+
+  # 每 60 秒一轮
+  [ $((ROUND % 10)) -eq 0 ] && echo "  [$(date +%H:%M)] Round $ROUND: $TABLE_COUNT tables active"
+  sleep 60
+done

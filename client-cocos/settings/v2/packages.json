@@ -1,0 +1,19 @@
+{
+  "__version__": "1.0.0",
+  "engine": {
+    "macroConfig": {
+      "ENABLE_MULTI_TOUCH": true,
+      "ENABLE_PHYSICS_BUILTIN": false,
+      "ENABLE_WEBGL_ANTIALIAS": true
+    },
+    "modules": {
+      "cache": { "canvas": true, "gfx-webgl": true, "gfx-webgl2": true },
+      "includeModules": ["2d", "ui", "tween", "audio"]
+    }
+  },
+  "editor": {
+    "general": {
+      "designResolution": { "width": 960, "height": 640, "policy": 2 }
+    }
+  }
+}

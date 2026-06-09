@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"nakama-card-game/server/data"
 	"nakama-card-game/server/platform"
 
 	"github.com/heroiclabs/nakama-common/runtime"
@@ -41,14 +42,29 @@ func (n *NoopMatch) MatchSignal(ctx context.Context, logger runtime.Logger, db *
 func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runtime.NakamaModule, initializer runtime.Initializer) error {
 	logger.Info("🎴 Card Game Hall initializing...")
 
-	// 注册 Match Handler — Nakama 通过 "card_match" 标签创建新 MatchHandler 实例
+	// ═══ 1. 初始化数据库 & AI 玩家 ═══
+	if err := data.InitData(ctx, logger, db, nk); err != nil {
+		logger.Error("Data init failed: %v", err)
+		// 不阻塞启动
+	}
+
+	// ═══ 2. 注册 Match Handler — 每个游戏一个 handler 名 ═══
+	for _, gameType := range platform.GetGameTypes() {
+		gt := gameType // capture
+		if err := initializer.RegisterMatch(gt, func(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runtime.NakamaModule) (runtime.Match, error) {
+			return &platform.MatchHandler{}, nil
+		}); err != nil {
+			return fmt.Errorf("register match %s: %w", gt, err)
+		}
+	}
+	// 也注册通用名 "card_match"
 	if err := initializer.RegisterMatch("card_match", func(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runtime.NakamaModule) (runtime.Match, error) {
 		return &platform.MatchHandler{}, nil
 	}); err != nil {
-		return fmt.Errorf("register match: %w", err)
+		return fmt.Errorf("register match card_match: %w", err)
 	}
 
-	// 注册 RPC
+	// ═══ 3. 注册 RPC — 匹配/战绩/排行榜 ═══
 	if err := initializer.RegisterRpc("matchmaking", platform.MatchmakingRPC); err != nil {
 		return fmt.Errorf("register matchmaking rpc: %w", err)
 	}
@@ -59,14 +75,35 @@ func InitModule(ctx context.Context, logger runtime.Logger, db *sql.DB, nk runti
 		return fmt.Errorf("register leaderboard rpc: %w", err)
 	}
 
-	// 为每种游戏创建排行榜 (Nakama 会在已存在时忽略)
-	for _, gameType := range platform.GetGameTypes() {
-		leaderboardID := "score_" + gameType
-		if err := nk.LeaderboardCreate(ctx, leaderboardID, false, "desc", "incr", "", nil); err != nil {
-			logger.Warn("Leaderboard %s: %v (may already exist)", leaderboardID, err)
-		}
+	// ═══ 4. 注册 RPC — 玩家档案/签到/成就 ═══
+	if err := initializer.RegisterRpc("profile", platform.ProfileRPC); err != nil {
+		return fmt.Errorf("register profile rpc: %w", err)
+	}
+	if err := initializer.RegisterRpc("daily_reward", platform.DailyRewardRPC); err != nil {
+		return fmt.Errorf("register daily_reward rpc: %w", err)
+	}
+	if err := initializer.RegisterRpc("achievements", platform.AchievementsRPC); err != nil {
+		return fmt.Errorf("register achievements rpc: %w", err)
+	}
+	if err := initializer.RegisterRpc("game_stats", platform.GameStatsRPC); err != nil {
+		return fmt.Errorf("register game_stats rpc: %w", err)
+	}
+	if err := initializer.RegisterRpc("ai_players", platform.AIPlayersRPC); err != nil {
+		return fmt.Errorf("register ai_players rpc: %w", err)
 	}
 
+	// ═══ 5. 创建排行榜 ═══
+	for _, gameType := range platform.GetGameTypes() {
+		leaderboardID := "score_" + gameType
+		if err := nk.LeaderboardCreate(ctx, leaderboardID, false, "desc", "incr", "", nil, true); err != nil {
+			logger.Debug("Leaderboard %s: %v (may already exist)", leaderboardID, err)
+		}
+	}
+	// 金币榜和连胜榜
+	nk.LeaderboardCreate(ctx, "gold_rank", false, "desc", "incr", "", nil, true)
+	nk.LeaderboardCreate(ctx, "streak_rank", false, "desc", "incr", "", nil, true)
+
 	logger.Info("🎴 Card Game Hall ready! Games: %v", platform.GetGameTypes())
+	logger.Info("🎴 RPCs: matchmaking, game_history, leaderboard, profile, daily_reward, achievements, game_stats, ai_players")
 	return nil
 }

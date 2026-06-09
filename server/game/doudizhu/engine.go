@@ -54,28 +54,23 @@ type PlayedCards struct {
 // ─── 斗地主引擎 ───
 
 type Engine struct {
-	players          []string
-	hands            map[string]game.Cards
-	deck             game.Cards
-	bottomCards      game.Cards
-	landlord         string
-	turn             string
-	lastPlay         *PlayedCards
-	lastPlayer       string
-	passCount        int
-	phase            game.Phase
-	baseScore        int64
-	scores           map[string]int64
-	bids             map[string]int
-	currentBid       int
-	bidWinner        string
-	seenBids         int
-	config           game.GameConfig
-	// 加倍相关
-	doublingCount     int
-	doubleMultiplier  map[string]int
-	farmerPlayed      bool
-	landLordPlayCount int
+	players     []string
+	hands       map[string]game.Cards
+	deck        game.Cards
+	bottomCards game.Cards
+	landlord    string
+	turn        string
+	lastPlay    *PlayedCards
+	lastPlayer  string
+	passCount   int
+	phase       game.Phase
+	baseScore   int64
+	scores      map[string]int64
+	bids        map[string]int
+	currentBid  int
+	bidWinner   string
+	seenBids    int
+	config      game.GameConfig
 }
 
 func New() *Engine {
@@ -149,8 +144,6 @@ func (e *Engine) HandleAction(action game.Action) (*game.ActionResult, error) {
 		return e.handlePass(action)
 	case game.ActionReady:
 		return e.handleReady(action)
-	case "double":
-		return e.handleDouble(action)
 	default:
 		return &game.ActionResult{Valid: false, Message: "unknown action type"}, nil
 	}
@@ -226,14 +219,9 @@ func (e *Engine) finishBidding() (*game.ActionResult, error) {
 	e.hands[e.landlord] = append(e.hands[e.landlord], e.bottomCards...)
 	sort.Sort(e.hands[e.landlord])
 
-	// 进入加倍阶段
-	e.phase = game.Phase("doubling")
+	e.phase = game.PhasePlaying
 	e.turn = e.landlord
-	e.doublingCount = 0
-	e.doubleMultiplier = make(map[string]int)
-	for _, p := range e.players {
-		e.doubleMultiplier[p] = 1
-	}
+	e.passCount = 0
 
 	return &game.ActionResult{
 		Valid:    true,
@@ -242,64 +230,8 @@ func (e *Engine) finishBidding() (*game.ActionResult, error) {
 			"landlord":     e.landlord,
 			"bottom_cards": e.bottomCards.Strings(),
 			"base_score":   e.baseScore,
-			"phase":        "doubling",
+			"phase":        "playing",
 		}),
-	}, nil
-}
-
-// ─── 加倍 ───
-
-func (e *Engine) handleDouble(action game.Action) (*game.ActionResult, error) {
-	if e.phase != "doubling" {
-		return &game.ActionResult{Valid: false, Message: "not in doubling phase"}, nil
-	}
-	if action.PlayerID != e.turn {
-		return &game.ActionResult{Valid: false, Message: "not your turn to double"}, nil
-	}
-
-	var req struct {
-		Double bool `json:"double"`
-	}
-	if err := json.Unmarshal(action.Data, &req); err != nil {
-		req.Double = false
-	}
-
-	if req.Double {
-		e.doubleMultiplier[action.PlayerID] = 2
-	} else {
-		e.doubleMultiplier[action.PlayerID] = 1
-	}
-	e.doublingCount++
-
-	updateData := map[string]interface{}{
-		"player":  action.PlayerID,
-		"doubled": req.Double,
-	}
-
-	if e.doublingCount >= 3 {
-		// 结束加倍，进入出牌阶段
-		e.phase = game.PhasePlaying
-		e.turn = e.landlord
-		e.lastPlay = nil
-		e.passCount = 0
-		e.farmerPlayed = false
-		e.landLordPlayCount = 0
-		updateData["phase"] = "playing"
-		updateData["next_turn"] = e.turn
-		return &game.ActionResult{
-			Valid:    true,
-			NextTurn: e.turn,
-			Data:     jsonMarshal(updateData),
-		}, nil
-	}
-
-	// 轮到下一个
-	idx := playerIndex(e.players, action.PlayerID)
-	e.turn = e.players[(idx+1)%3]
-	return &game.ActionResult{
-		Valid:    true,
-		NextTurn: e.turn,
-		Data:     jsonMarshal(updateData),
 	}, nil
 }
 
@@ -351,13 +283,6 @@ func (e *Engine) handlePlayCards(action game.Action) (*game.ActionResult, error)
 	e.lastPlay = &PlayedCards{Type: handType, Cards: played}
 	e.lastPlayer = action.PlayerID
 	e.passCount = 0
-
-	// 春天相关统计
-	if action.PlayerID != e.landlord {
-		e.farmerPlayed = true
-	} else {
-		e.landLordPlayCount++
-	}
 
 	// 检查是否获胜
 	if len(remaining) == 0 {
@@ -427,56 +352,27 @@ func (e *Engine) finishGame(winner string) (*game.ActionResult, error) {
 	e.phase = game.PhaseResult
 	isLandlord := winner == e.landlord
 
-	// 春天 / 反春天 条件
-	springMult := 1
-	if isLandlord && !e.farmerPlayed {
-		springMult = 2 // 春天
-	} else if !isLandlord && e.landLordPlayCount <= 1 {
-		springMult = 2 // 反春天
-	}
-
-	// 计算分数
 	for _, p := range e.players {
-		mult := 1
-		if v, ok := e.doubleMultiplier[p]; ok {
-			mult = v
-		}
-		factor := int64(mult * springMult)
-
-		var s int64
-		if isLandlord {
-			if p == e.landlord {
-				s = 2 * e.baseScore
-			} else {
-				s = -1 * e.baseScore
-			}
+		if isLandlord && p == e.landlord {
+			e.scores[p] = 2 * e.baseScore
+		} else if isLandlord && p != e.landlord {
+			e.scores[p] = -1 * e.baseScore
+		} else if !isLandlord && p == e.landlord {
+			e.scores[p] = -2 * e.baseScore
 		} else {
-			if p == e.landlord {
-				s = -2 * e.baseScore
-			} else {
-				s = 1 * e.baseScore
-			}
+			e.scores[p] = 1 * e.baseScore
 		}
-		e.scores[p] = s * factor
 	}
 
-	// 获胜方 / 失败方
-	winners := []string{}
-	losers := []string{}
+	winners := []string{winner}
 	if isLandlord {
-		winners = append(winners, e.landlord)
-		for _, p := range e.players {
-			if p != e.landlord {
-				losers = append(losers, p)
-			}
-		}
+		winners = []string{winner}
 	} else {
 		for _, p := range e.players {
 			if p != e.landlord {
 				winners = append(winners, p)
 			}
 		}
-		losers = append(losers, e.landlord)
 	}
 
 	return &game.ActionResult{
@@ -487,8 +383,6 @@ func (e *Engine) finishGame(winner string) (*game.ActionResult, error) {
 			"landlord":        e.landlord,
 			"scores":          e.scores,
 			"winners":         winners,
-			"losers":          losers,
-			"spring":          springMult,
 		}),
 	}, nil
 }
@@ -569,13 +463,6 @@ func (e *Engine) AIDecide(playerID string) (game.Action, error) {
 		score := aiBidScore(hand)
 		sd, _ := json.Marshal(map[string]int{"score": score})
 		return game.Action{Type: game.ActionBid, PlayerID: playerID, Data: sd}, nil
-	}
-
-	// 加倍阶段 AI 简单返回不叫或叫？暂时允许简单不加倍
-	if string(e.phase) == "doubling" {
-		// 简单实现：AI 总是不加倍
-		sd, _ := json.Marshal(map[string]bool{"double": false})
-		return game.Action{Type: "double", PlayerID: playerID, Data: sd}, nil
 	}
 
 	// Playing phase
@@ -907,13 +794,7 @@ func canBeat(newCards game.Cards, newType HandType, oldCards game.Cards, oldType
 	if len(newCards) != len(oldCards) {
 		return false
 	}
-
-	// 三带一 / 三带二 只比较三张的大小
-	if newType == TypeTriplePlusOne || newType == TypeTriplePlusTwo {
-		return int(getTripleRank(newCards)) > int(getTripleRank(oldCards))
-	}
-
-	// 顺子、连对、飞机比较最大牌
+	// 顺子类: 同长度比最大牌
 	return getMaxRank(newCards) > getMaxRank(oldCards)
 }
 
@@ -927,111 +808,44 @@ func getMaxRank(cards game.Cards) int {
 	return maxR
 }
 
-// getTripleRank 返回三张牌中数量为3的牌值（仅对三带系列合法）
-func getTripleRank(cards game.Cards) game.Rank {
-	h := rankHistogram(cards)
-	for r, c := range h {
-		if c == 3 {
-			return r
-		}
-	}
-	return game.Rank(0) // 不应该出现
-}
-
 // ─── AI 逻辑 ───
 
 // findLeadPlay 找出主动出牌时的最优牌型
 func findLeadPlay(hand game.Cards) game.Cards {
+	h := rankHistogram(hand)
 	n := len(hand)
-	// 1. 一次出完
-	if t := classify(hand); t != TypeInvalid {
+
+	// 只剩一张
+	if n == 1 {
+		return game.Cards{hand[0]}
+	}
+	// 只剩火箭
+	if n == 2 && h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
 		return hand
 	}
-
-	h := rankHistogram(hand)
-
-	// 2. 火箭
-	if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
-		return findJokers(hand)
-	}
-	// 3. 炸弹
-	if b := findBomb(hand, h); b != nil {
-		return b
-	}
-	// 4. 飞机不带
-	if a := findPlainAirplane(hand); a != nil {
-		return a
-	}
-	// 5. 最长连对
-	if p := findLongestConsecutivePairs(hand); p != nil {
-		return p
-	}
-	// 6. 最长顺子（≥5）
-	if s := findLongestStraight(hand); s != nil {
-		return s
-	}
-	// 7. 对子优先
-	for r, cnt := range h {
-		if cnt >= 2 && n > 2 {
-			return findRankCards(hand, r, 2)
+	// 优先出对子
+	for r, c := range h {
+		if c >= 2 && n > 2 {
+			result := findRankCards(hand, r, 2)
+			return result
 		}
 	}
-	// 8. 三张
-	for r, cnt := range h {
-		if cnt >= 3 {
-			return findRankCards(hand, r, 3)
+	// 出三张
+	for r, c := range h {
+		if c >= 3 {
+			result := findRankCards(hand, r, 3)
+			return result
 		}
 	}
-	// 9. 最小的单张
+	// 出最小的单张
 	return game.Cards{hand[0]}
-}
-
-func findLongestStraight(hand game.Cards) game.Cards {
-	// 收集每个点数（不含2和王）的卡片列表
-	rankCards := make(map[game.Rank][]game.Card)
-	for _, c := range hand {
-		if c.Rank >= game.Rank2 || c.Rank == game.RankSmallJoker || c.Rank == game.RankBigJoker {
-			continue
-		}
-		rankCards[c.Rank] = append(rankCards[c.Rank], c)
-	}
-	ranks := make([]int, 0, len(rankCards))
-	for r := range rankCards {
-		ranks = append(ranks, int(r))
-	}
-	sort.Ints(ranks)
-	if len(ranks) < 5 {
-		return nil
-	}
-	bestStart, bestLen := 0, 0
-	start := 0
-	for i := 1; i <= len(ranks); i++ {
-		if i < len(ranks) && ranks[i] == ranks[i-1]+1 {
-			continue
-		}
-		length := i - start
-		if length >= 5 && length > bestLen {
-			bestLen = length
-			bestStart = start
-		}
-		start = i
-	}
-	if bestLen < 5 {
-		return nil
-	}
-	result := make(game.Cards, 0, bestLen)
-	for _, rv := range ranks[bestStart : bestStart+bestLen] {
-		r := game.Rank(rv)
-		// 取该点数的第一张
-		result = append(result, rankCards[r][0])
-	}
-	return result
 }
 
 func aiBidScore(hand game.Cards) int {
 	score := 0
 	h := rankHistogram(hand)
 
+	// 炸弹/火箭加分
 	for _, c := range h {
 		if c == 4 {
 			score += 3
@@ -1040,9 +854,11 @@ func aiBidScore(hand game.Cards) int {
 	if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
 		score += 4
 	}
+	// 2 的数量
 	if h[game.Rank2] >= 2 {
 		score += 1
 	}
+	// A 的数量
 	if h[game.RankA] >= 2 {
 		score += 1
 	}
@@ -1059,283 +875,61 @@ func aiBidScore(hand game.Cards) int {
 	return 0
 }
 
-// findBestPlay 寻找最小能压过上家的牌组（核心改进）
 func findBestPlay(hand game.Cards, lastPlay *PlayedCards) game.Cards {
 	h := rankHistogram(hand)
 
 	switch lastPlay.Type {
 	case TypeSingle:
-		// 最小大于的单张
-		minRank := 9999
-		var best game.Card
 		for _, c := range hand {
-			if c.Rank > lastPlay.Cards[0].Rank && int(c.Rank) < minRank {
-				minRank = int(c.Rank)
-				best = c
-			}
-		}
-		if minRank != 9999 {
-			return game.Cards{best}
-		}
-		if b := findSmallestBombGreater(hand, h, int(lastPlay.Cards[0].Rank)); b != nil {
-			return b
-		}
-		if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
-			return findJokers(hand)
-		}
-		return nil
-
-	case TypePair:
-		candidates := []int{}
-		for r, cnt := range h {
-			if cnt >= 2 && int(r) > int(lastPlay.Cards[0].Rank) {
-				candidates = append(candidates, int(r))
-			}
-		}
-		if len(candidates) > 0 {
-			sort.Ints(candidates)
-			return findRankCards(hand, game.Rank(candidates[0]), 2)
-		}
-		if b := findSmallestBombGreater(hand, h, int(lastPlay.Cards[0].Rank)); b != nil {
-			return b
-		}
-		if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
-			return findJokers(hand)
-		}
-		return nil
-
-	case TypeTriple:
-		candidates := []int{}
-		for r, cnt := range h {
-			if cnt >= 3 && int(r) > int(lastPlay.Cards[0].Rank) {
-				candidates = append(candidates, int(r))
-			}
-		}
-		if len(candidates) > 0 {
-			sort.Ints(candidates)
-			return findRankCards(hand, game.Rank(candidates[0]), 3)
-		}
-		if b := findSmallestBombGreater(hand, h, int(lastPlay.Cards[0].Rank)); b != nil {
-			return b
-		}
-		if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
-			return findJokers(hand)
-		}
-		return nil
-
-	case TypeTriplePlusOne:
-		return findBestTripleWithAttachment(hand, lastPlay, 1)
-
-	case TypeTriplePlusTwo:
-		return findBestTripleWithAttachment(hand, lastPlay, 2)
-
-	case TypeStraight, TypeConsecutivePairs, TypeAirplane:
-		// 不拆大牌型，只找炸弹或火箭
-		if b := findSmallestBombGreater(hand, h, 0); b != nil {
-			return b
-		}
-		if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
-			return findJokers(hand)
-		}
-		return nil
-
-	case TypeBomb:
-		candidates := []int{}
-		for r, cnt := range h {
-			if cnt == 4 && r != game.RankSmallJoker && r != game.RankBigJoker && int(r) > int(lastPlay.Cards[0].Rank) {
-				candidates = append(candidates, int(r))
-			}
-		}
-		if len(candidates) > 0 {
-			sort.Ints(candidates)
-			return findRankCards(hand, game.Rank(candidates[0]), 4)
-		}
-		if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
-			return findJokers(hand)
-		}
-		return nil
-
-	case TypeRocket:
-		return nil // 无人能压
-	}
-	return nil
-}
-
-// findBestTripleWithAttachment 寻找能压过上家三带一/二的最小组合
-func findBestTripleWithAttachment(hand game.Cards, lastPlay *PlayedCards, needed int) game.Cards {
-	h := rankHistogram(hand)
-	tripleRankOld := getTripleRank(lastPlay.Cards)
-	candidates := []int{}
-	for r, cnt := range h {
-		if cnt >= 3 && int(r) > int(tripleRankOld) {
-			candidates = append(candidates, int(r))
-		}
-	}
-	if len(candidates) == 0 {
-		// 没有更大的三张，尝试炸弹/火箭
-		if b := findSmallestBombGreater(hand, h, int(tripleRankOld)); b != nil {
-			return b
-		}
-		if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
-			return findJokers(hand)
-		}
-		return nil
-	}
-	sort.Ints(candidates)
-	for _, rv := range candidates {
-		r := game.Rank(rv)
-		triple := findRankCards(hand, r, 3)
-		remaining := removeCardsCopy(hand, triple)
-		attachment := findAttachment(remaining, r, needed)
-		if attachment != nil {
-			res := append(triple, attachment...)
-			return res
-		}
-	}
-	// 所有候选都无法搭配带牌，用炸弹/火箭
-	if b := findSmallestBombGreater(hand, h, int(tripleRankOld)); b != nil {
-		return b
-	}
-	if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
-		return findJokers(hand)
-	}
-	return nil
-}
-
-func removeCardsCopy(hand, toRemove game.Cards) game.Cards {
-	remaining, ok := removeCards(hand, toRemove)
-	if !ok {
-		return hand
-	}
-	return remaining
-}
-
-func findAttachment(hand game.Cards, excludeRank game.Rank, needed int) game.Cards {
-	if needed == 1 {
-		for _, c := range hand {
-			if c.Rank != excludeRank {
+			if c.CompareRank(lastPlay.Cards[0]) > 0 {
 				return game.Cards{c}
 			}
 		}
-		return nil
-	}
-	if needed == 2 {
-		for r, cnt := range rankHistogram(hand) {
-			if cnt >= 2 && r != excludeRank {
+		// 用炸弹
+		if b := findBomb(hand, h); b != nil {
+			return b
+		}
+	case TypePair:
+		for r, cnt := range h {
+			if cnt >= 2 && int(r) > int(lastPlay.Cards[0].Rank) {
 				return findRankCards(hand, r, 2)
 			}
 		}
-		return nil
+		if b := findBomb(hand, h); b != nil {
+			return b
+		}
+	case TypeTriple, TypeTriplePlusOne, TypeTriplePlusTwo:
+		for r, cnt := range h {
+			if cnt >= 3 && int(r) > int(lastPlay.Cards[0].Rank) {
+				return findRankCards(hand, r, 3)
+			}
+		}
+		if b := findBomb(hand, h); b != nil {
+			return b
+		}
+	case TypeStraight, TypeConsecutivePairs, TypeAirplane:
+		// AI 不拆顺子，直接找炸弹
+		if b := findBomb(hand, h); b != nil {
+			return b
+		}
+	case TypeBomb:
+		for r, cnt := range h {
+			if cnt == 4 && int(r) > int(lastPlay.Cards[0].Rank) {
+				return findRankCards(hand, r, 4)
+			}
+		}
+		// 火箭压
+		if h[game.RankSmallJoker] > 0 && h[game.RankBigJoker] > 0 {
+			return findJokers(hand)
+		}
+	case TypeRocket:
+		return nil // 没人能压
 	}
 	return nil
 }
 
-func findPlainAirplane(hand game.Cards) game.Cards {
-	rankCards := make(map[game.Rank][]game.Card)
-	for _, c := range hand {
-		if c.Rank >= game.Rank2 || c.Rank == game.RankSmallJoker || c.Rank == game.RankBigJoker {
-			continue
-		}
-		rankCards[c.Rank] = append(rankCards[c.Rank], c)
-	}
-	ranks := make([]int, 0)
-	for r, cards := range rankCards {
-		if len(cards) >= 3 {
-			ranks = append(ranks, int(r))
-		}
-	}
-	if len(ranks) < 2 {
-		return nil
-	}
-	sort.Ints(ranks)
-	bestStart, bestLen := 0, 0
-	start := 0
-	for i := 1; i <= len(ranks); i++ {
-		if i < len(ranks) && ranks[i] == ranks[i-1]+1 {
-			continue
-		}
-		length := i - start
-		if length >= 2 && length > bestLen {
-			bestLen = length
-			bestStart = start
-		}
-		start = i
-	}
-	if bestLen < 2 {
-		return nil
-	}
-	result := make(game.Cards, 0, bestLen*3)
-	for _, rv := range ranks[bestStart : bestStart+bestLen] {
-		r := game.Rank(rv)
-		cards := rankCards[r]
-		result = append(result, cards[0], cards[1], cards[2])
-	}
-	if classify(result) != TypeAirplane {
-		return nil
-	}
-	return result
-}
-
-func findLongestConsecutivePairs(hand game.Cards) game.Cards {
-	rankCards := make(map[game.Rank][]game.Card)
-	for _, c := range hand {
-		if c.Rank >= game.Rank2 || c.Rank == game.RankSmallJoker || c.Rank == game.RankBigJoker {
-			continue
-		}
-		rankCards[c.Rank] = append(rankCards[c.Rank], c)
-	}
-	ranks := make([]int, 0)
-	for r, cards := range rankCards {
-		if len(cards) >= 2 {
-			ranks = append(ranks, int(r))
-		}
-	}
-	if len(ranks) < 3 {
-		return nil
-	}
-	sort.Ints(ranks)
-	bestStart, bestLen := 0, 0
-	start := 0
-	for i := 1; i <= len(ranks); i++ {
-		if i < len(ranks) && ranks[i] == ranks[i-1]+1 {
-			continue
-		}
-		length := i - start
-		if length >= 3 && length > bestLen {
-			bestLen = length
-			bestStart = start
-		}
-		start = i
-	}
-	if bestLen < 3 {
-		return nil
-	}
-	result := make(game.Cards, 0, bestLen*2)
-	for _, rv := range ranks[bestStart : bestStart+bestLen] {
-		r := game.Rank(rv)
-		cards := rankCards[r]
-		result = append(result, cards[0], cards[1])
-	}
-	if classify(result) != TypeConsecutivePairs {
-		return nil
-	}
-	return result
-}
-
-func findSmallestBombGreater(hand game.Cards, h map[game.Rank]int, minRank int) game.Cards {
-	candidates := []int{}
-	for r, cnt := range h {
-		if cnt == 4 && r != game.RankSmallJoker && r != game.RankBigJoker && int(r) > minRank {
-			candidates = append(candidates, int(r))
-		}
-	}
-	if len(candidates) == 0 {
-		return nil
-	}
-	sort.Ints(candidates)
-	return findRankCards(hand, game.Rank(candidates[0]), 4)
-}
-
+// findBomb 从手牌的直方图中查找一个普通炸弹（四点同号、非王），并返回对应四张牌。
+// 若找不到则返回 nil。
 func findBomb(hand game.Cards, h map[game.Rank]int) game.Cards {
 	for r, cnt := range h {
 		if cnt == 4 && r != game.RankSmallJoker && r != game.RankBigJoker {

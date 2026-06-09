@@ -6,17 +6,17 @@
 
 | 游戏 | 人数 | 引擎 | 前端 | 状态 |
 |------|------|------|------|------|
-| 斗地主 | 3人 | ✅ Go | ✅ Phaser 3 | 完成 |
-| 德州扑克 | 2-9人 | ✅ Go | 🔜 | 引擎完成 |
-| 扎金花 | 2-6人 | ✅ Go | 🔜 | 引擎完成 |
-| 牛牛 | 2-6人 | 🔜 | 🔜 | 计划中 |
-| 跑得快 | 3-4人 | 🔜 | 🔜 | 计划中 |
-| 掼蛋 | 4人 | 🔜 | 🔜 | 计划中 |
+| 斗地主 | 3人 | ✅ Go | ✅ Cocos Creator | 完成 |
+| 德州扑克 | 2-9人 | ✅ Go | ✅ Cocos Creator | 完成 |
+| 扎金花 | 2-6人 | ✅ Go | ✅ Cocos Creator | 完成 |
+| 牛牛 | 2-6人 | ✅ Go | ✅ Cocos Creator | 完成 |
+| 跑得快 | 3-4人 | ✅ Go | ✅ Cocos Creator | 完成 |
+| 掼蛋 | 4人 | ✅ Go | ✅ Cocos Creator | 完成 |
 
 ## 技术栈
 
 - **服务端**: Go — Nakama Runtime Module
-- **客户端**: JavaScript — Phaser 3 + Nakama JS SDK
+- **客户端**: Cocos Creator 4.0 LTS (TypeScript) — 唯一客户端，输出 H5
 - **通信**: WebSocket (Nakama real-time match)
 - **数据库**: CockroachDB (Nakama 内置)
 - **AI**: deepseek-v4-pro (通过 Aider)
@@ -44,17 +44,13 @@ go mod tidy
 go build -o ../nakama-data/modules/card_game.so -buildmode=plugin .
 ```
 
-### 4. 启动前端
+### 4. 启动客户端
 
-```bash
-cd client
-npm install
-npm run dev
-```
+在 Cocos Creator 4.0 中打开 `client-cocos` 项目，点击预览即可在浏览器中运行 H5 版本。
 
-### 5. 打开浏览器
+### 5. 构建 H5 发布
 
-访问 `http://localhost:3000`
+在 Cocos Creator 中：`项目 → 构建发布 → H5`，输出到 `build/` 目录。
 
 ## 工作流
 
@@ -95,20 +91,24 @@ go test ./game/... -v
 
 ```
 nakama-card-game/
-├── server/            # Go 服务端
-│   ├── main.go        # Nakama 入口
-│   ├── game/          # 游戏引擎
-│   │   ├── common.go  # 通用卡牌/接口定义
-│   │   ├── doudizhu/  # 斗地主引擎
-│   │   ├── texas/     # 德州引擎
-│   │   └── zhaijinhua/# 扎金花引擎
-│   └── platform/      # Nakama 平台层
-├── client/            # Phaser 3 前端
-│   └── src/
-│       ├── main.js
-│       ├── net/       # Nakama 通信
-│       ├── scenes/    # 游戏场景
-│       └── ui/        # UI 组件
+├── server/               # Go 服务端
+│   ├── main.go           # Nakama 入口
+│   ├── game/             # 游戏引擎
+│   │   ├── common.go     # 通用卡牌/接口定义
+│   │   ├── doudizhu/     # 斗地主引擎
+│   │   ├── texas/        # 德州引擎
+│   │   ├── zhaijinhua/   # 扎金花引擎
+│   │   ├── niuniu/       # 牛牛引擎
+│   │   ├── paodekuai/    # 跑得快引擎
+│   │   └── guandan/      # 掼蛋引擎
+│   └── platform/         # Nakama 平台层
+├── client-cocos/         # Cocos Creator 4.0 客户端 (唯一前端)
+│   └── assets/
+│       └── scripts/
+│           ├── core/     # 核心组件 (Card.ts)
+│           ├── game/     # 游戏引擎 (TypeScript)
+│           ├── net/      # Nakama 通信
+│           └── scenes/   # 场景脚本
 ├── docker-compose.yml
 └── ARCHITECTURE.md
 ```

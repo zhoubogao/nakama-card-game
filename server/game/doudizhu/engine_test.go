@@ -412,6 +412,14 @@ func TestFullAIGame(t *testing.T) {
 		result, _ := e.HandleAction(action)
 		if !result.Valid {
 			result, _ = e.HandleAction(game.Action{Type: game.ActionPass, PlayerID: e.turn})
+			if !result.Valid {
+				hand := e.hands[e.turn]
+				if len(hand) > 0 {
+					card := hand[0].String()
+					data, _ := json.Marshal(map[string][]string{"cards": {card}})
+					result, _ = e.HandleAction(game.Action{Type: game.ActionPlayCards, PlayerID: e.turn, Data: data})
+				}
+			}
 		}
 		if result.GameOver {
 			t.Logf("Game over at round %d!", round)

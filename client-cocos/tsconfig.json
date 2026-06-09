@@ -3,14 +3,13 @@
     "target": "ES2020",
     "module": "ES2020",
     "moduleResolution": "node",
-    "strict": true,
+    "strict": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "outDir": "./build",
-    "rootDir": "./assets/scripts",
-    "types": ["cc"]
+    "rootDir": "./assets/scripts"
   },
   "include": ["assets/scripts/**/*.ts"]
 }

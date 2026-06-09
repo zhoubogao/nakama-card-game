@@ -80,3 +80,845 @@
 
 # 2026-06-07 18:23:56.310518
 +将 engine.go 中的斗地主引擎完整翻译为 TypeScript class DouDiZhuEngine。public方法: init(players,config), deal(), handleAction(action), getState(), getSelfState(pid), aiDecide(pid)。action使用{type,player_id,data}格式。卡牌用字符串如'S3','HA','SJ','BJ'。牌型判断、canBeat、AI逻辑全部翻译。导出 DouDiZhuEngine。
+
+# 2026-06-07 22:44:16.377145
++替换 evalHand 函数。当前是简单的 freq*freq*10 占位实现。需要改为完整的德州扑克 7 张牌牌力评估：
++1. 输入: 7 张 Card (2 手牌 + 5 公共牌)
++2. 输出: int 分数, 按 HandRank 排序: 皇家同花顺(9) > 同花顺(8) > 四条(7) > 葫芦(6) > 同花(5) > 顺子(4) > 三条(3) > 两对(2) > 一对(1) > 高牌(0)
++3. 分数编码: rank*1000000 + kicker1*10000 + kicker2*100 + ... 确保同类型可比
++4. 考虑 A2345 特殊顺子(轮子)
++5. 写出高性能的位运算或计频算法
+
+# 2026-06-07 22:44:16.377326
++替换 evalHand 函数。当前是简单的 freq*freq*10 占位实现。需要改为完整的德州扑克 7 张牌牌力评估：
++1. 输入: 7 张 Card (2 手牌 + 5 公共牌)
++2. 输出: int 分数, 按 HandRank 排序: 皇家同花顺(9) > 同花顺(8) > 四条(7) > 葫芦(6) > 同花(5) > 顺子(4) > 三条(3) > 两对(2) > 一对(1) > 高牌(0)
++3. 分数编码: rank*1000000 + kicker1*10000 + kicker2*100 + ... 确保同类型可比
++4. 考虑 A2345 特殊顺子(轮子)
++5. 写出高性能的位运算或计频算法
+
+# 2026-06-07 22:50:12.228407
++1.235特殊规则: 手牌2-3-5不同花色能赢豹子A 2.喜钱: 豹子/同花顺强制所有人加底注 3.改进AI: evalHand分数决定(豹子>0.8加注, 同花顺>0.6跟, 对子>0.3看牌, 散牌弃)
+
+# 2026-06-07 22:50:12.231280
++1.235特殊规则: 手牌2-3-5不同花色能赢豹子A 2.喜钱: 豹子/同花顺强制所有人加底注 3.改进AI: evalHand分数决定(豹子>0.8加注, 同花顺>0.6跟, 对子>0.3看牌, 散牌弃)
+
+# 2026-06-07 22:50:12.235716
++1.实现春天(地主出完农民0张)/反春天(农民出完地主只出1轮)加倍计分 2.叫地主后每人可选加倍(score×2) 3.改进AI: findLeadPlay优先出大牌型清空手牌,findBestPlay找最小能压的牌
+
+# 2026-06-07 22:50:12.235828
++1.实现春天(地主出完农民0张)/反春天(农民出完地主只出1轮)加倍计分 2.叫地主后每人可选加倍(score×2) 3.改进AI: findLeadPlay优先出大牌型清空手牌,findBestPlay找最小能压的牌
+
+# 2026-06-07 22:50:12.244608
++替换 evalHand 函数。当前是占位的 freq*freq*10 实现。改为完整的 7 张牌德州牌力评估: 遍历 C(7,5)=21 种 5 牌组合找最优，HandRank: 皇家同花顺9>同花顺8>四条7>葫芦6>同花5>顺子4>三条3>两对2>一对1>高牌0。分数编码 rank*10^8+kickers。支持 A2345 轮子。高性能实现。
+
+# 2026-06-07 22:50:12.244771
++替换 evalHand 函数。当前是占位的 freq*freq*10 实现。改为完整的 7 张牌德州牌力评估: 遍历 C(7,5)=21 种 5 牌组合找最优，HandRank: 皇家同花顺9>同花顺8>四条7>葫芦6>同花5>顺子4>三条3>两对2>一对1>高牌0。分数编码 rank*10^8+kickers。支持 A2345 轮子。高性能实现。
+
+# 2026-06-07 23:05:42.878186
++TestAIDecide 测试失败了，因为 AI 现在根据牌力智能决策(强牌bet/中牌call/弱牌fold)而不是总是bet。更新测试以匹配新的智能AI行为。也要更新其他可能受影响的测试。
+
+# 2026-06-07 23:05:42.878367
++TestAIDecide 测试失败了，因为 AI 现在根据牌力智能决策(强牌bet/中牌call/弱牌fold)而不是总是bet。更新测试以匹配新的智能AI行为。也要更新其他可能受影响的测试。
+
+# 2026-06-07 23:11:55.507378
++TestEvalHand 失败因为 evalHand 已经改为真正的 poker 7 牌评估器(返回编码分数如8912896而非旧的50)。请: 1.先读 engine.go 里的新 evalHand 代码理解编码逻辑 2.更新 TestEvalHand 测试: 移除对旧分数50/70的断言，改为验证高牌应该比一对分数低、同花应该比顺子分数高。同时修复 zhaijinhua TestAIDecide: AI 现在智能决策(弱牌fold而不是总bet)，更新测试匹配。
+
+# 2026-06-07 23:11:55.507527
++TestEvalHand 失败因为 evalHand 已经改为真正的 poker 7 牌评估器(返回编码分数如8912896而非旧的50)。请: 1.先读 engine.go 里的新 evalHand 代码理解编码逻辑 2.更新 TestEvalHand 测试: 移除对旧分数50/70的断言，改为验证高牌应该比一对分数低、同花应该比顺子分数高。同时修复 zhaijinhua TestAIDecide: AI 现在智能决策(弱牌fold而不是总bet)，更新测试匹配。
+
+# 2026-06-07 23:34:49.683809
++创建 client-cocos/assets/scripts/core/Card.ts。Cocos Creator 4.0 TypeScript 卡牌组件。
++1. @ccclass('Card') 继承 Component
++2. 属性: suit(花色), rank(点数), faceUp(正面/背面), selected(选中)
++3. 动画方法: flipTo(faceUp, duration) 翻转、playDeal(fromPos, toPos, duration) 发牌、playSelect(raise) 选中浮起、playDiscard(toPos, duration) 出牌
++4. 用 tween 实现: cc.tween().to(duration, {position, scale, angle})
++5. 正面显示花色+点数(Sprite+Label)，背面显示蓝色纹理
++6. 选中时加金色边框
+
+# 2026-06-07 23:34:49.683981
++创建 client-cocos/assets/scripts/core/Card.ts。Cocos Creator 4.0 TypeScript 卡牌组件。
++1. @ccclass('Card') 继承 Component
++2. 属性: suit(花色), rank(点数), faceUp(正面/背面), selected(选中)
++3. 动画方法: flipTo(faceUp, duration) 翻转、playDeal(fromPos, toPos, duration) 发牌、playSelect(raise) 选中浮起、playDiscard(toPos, duration) 出牌
++4. 用 tween 实现: cc.tween().to(duration, {position, scale, angle})
++5. 正面显示花色+点数(Sprite+Label)，背面显示蓝色纹理
++6. 选中时加金色边框
+
+# 2026-06-07 23:34:49.684777
++增强 client-cocos/assets/scripts/scenes/LobbyScene.ts 添加:
++1. 顶部 Tab 切换: TabBar(游戏列表 | 排行榜 | 战绩)
++2. 排行榜面板: 从 Nakama leaderboard RPC 拉取数据，显示 rank/name/score/胜率 列表。支持按游戏筛选。
++3. 战绩面板: 从 Nakama game_history RPC 拉取，显示最近20局: 游戏类型/时间/输赢/分数变化
++4. 底部: 金币余额(从 wallet RPC)
++5. Cocos Creator 4.0 组件: ScrollView, Layout, Prefab, Label, Button, Sprite
++6. TS 类型标注，@ccclass 装饰器
+
+# 2026-06-07 23:34:49.688013
++增强 client-cocos/assets/scripts/scenes/LobbyScene.ts 添加:
++1. 顶部 Tab 切换: TabBar(游戏列表 | 排行榜 | 战绩)
++2. 排行榜面板: 从 Nakama leaderboard RPC 拉取数据，显示 rank/name/score/胜率 列表。支持按游戏筛选。
++3. 战绩面板: 从 Nakama game_history RPC 拉取，显示最近20局: 游戏类型/时间/输赢/分数变化
++4. 底部: 金币余额(从 wallet RPC)
++5. Cocos Creator 4.0 组件: ScrollView, Layout, Prefab, Label, Button, Sprite
++6. TS 类型标注，@ccclass 装饰器
+
+# 2026-06-07 23:34:50.069193
++在 client-cocos/assets/scripts/scenes/ 创建两个新场景:
++1. TexasScene.ts: 德州扑克牌桌。显示社区牌(5张)、玩家筹码/下注、底池。按钮: 弃牌/跟注/加注/All-in。手牌2张。回合指示器(PreFlop/Flop/Turn/River)。
++2. ZhaJinHuaScene.ts: 扎金花牌桌。手牌3张。按钮: 看牌/闷牌/跟注/加注/弃牌/比牌。显示底池和当前下注。
++两者都继承 Component，都使用 NakamaClient 发送/接收 match 消息，opCode 用 OP_CODES 常量。Cocos Creator 4.0 API: @ccclass, Component, Label, Button, Sprite, Color, Node, director, tween
+
+# 2026-06-07 23:34:50.069385
++在 client-cocos/assets/scripts/scenes/ 创建两个新场景:
++1. TexasScene.ts: 德州扑克牌桌。显示社区牌(5张)、玩家筹码/下注、底池。按钮: 弃牌/跟注/加注/All-in。手牌2张。回合指示器(PreFlop/Flop/Turn/River)。
++2. ZhaJinHuaScene.ts: 扎金花牌桌。手牌3张。按钮: 看牌/闷牌/跟注/加注/弃牌/比牌。显示底池和当前下注。
++两者都继承 Component，都使用 NakamaClient 发送/接收 match 消息，opCode 用 OP_CODES 常量。Cocos Creator 4.0 API: @ccclass, Component, Label, Button, Sprite, Color, Node, director, tween
+
+# 2026-06-07 23:41:27.691809
++重写此文件。Cocos Creator 4.0 TypeScript 卡牌动画组件:
++@ccclass('Card') export class Card extends Component {
++  @property suit: number=0; @property rank: number=0; @property faceUp: boolean=true;
++  flipTo(faceUp:boolean, duration:number=0.3):用cc.tween旋转scaleX从1→0→-1实现翻转
++  playDeal(from:Vec3, to:Vec3, duration:number=0.4): cc.tween移动+缩放入场
++  playSelect(raised:boolean): 上移30px+金色边框
++  playDiscard(to:Vec3, duration:number=0.3): 移动到出牌区
++  正面: Label显示点数, Sprite白色圆角矩形; 背面: Sprite蓝色纹理
++  import {_decorator,Component,Sprite,Label,Vec3,tween,Color} from 'cc'
++}
+
+# 2026-06-07 23:41:27.691969
++重写此文件。Cocos Creator 4.0 TypeScript 卡牌动画组件:
++@ccclass('Card') export class Card extends Component {
++  @property suit: number=0; @property rank: number=0; @property faceUp: boolean=true;
++  flipTo(faceUp:boolean, duration:number=0.3):用cc.tween旋转scaleX从1→0→-1实现翻转
++  playDeal(from:Vec3, to:Vec3, duration:number=0.4): cc.tween移动+缩放入场
++  playSelect(raised:boolean): 上移30px+金色边框
++  playDiscard(to:Vec3, duration:number=0.3): 移动到出牌区
++  正面: Label显示点数, Sprite白色圆角矩形; 背面: Sprite蓝色纹理
++  import {_decorator,Component,Sprite,Label,Vec3,tween,Color} from 'cc'
++}
+
+# 2026-06-08 00:03:28.788660
++创建3个新游戏引擎:
++
++1. server/game/niuniu/engine.go - 牛牛:
++- 5张牌, 找3张凑10的倍数(牛), 剩余2张和%10=牛几
++- 牌型: 五花牛>炸弹牛>牛牛(10)>牛9>...>牛1>无牛
++- 抢庄: 每人叫分(1-4倍), 最高分当庄
++- 2-6人
++
++2. server/game/paodekuai/engine.go - 跑得快:
++- 每人16张(去掉3/4/5和大小王?) 
++- 牌型同斗地主(单/对/三/顺/连对/飞机/炸弹)
++- 先出完赢, 剩牌计分
++- 3-4人
++
++3. server/game/guandan/engine.go - 掼蛋:
++- 4人2v2, 每人27张(2副牌)
++- 逢人配(红心2可当任意牌)
++- 贡牌规则: 上游给下游最大的牌
++- 抗贡: 下游抓到大王可抗贡
++
++每个实现 Game 接口(common.go): GameType/MinPlayers/MaxPlayers/Init/DealCards/HandleAction/GetPublicState/GetSelfState/IsGameOver/GetResult/AIDecide
++
++完成后添加到 server/platform/match.go 的 gameRegistry
+
+# 2026-06-08 00:03:28.788871
++创建3个新游戏引擎:
++
++1. server/game/niuniu/engine.go - 牛牛:
++- 5张牌, 找3张凑10的倍数(牛), 剩余2张和%10=牛几
++- 牌型: 五花牛>炸弹牛>牛牛(10)>牛9>...>牛1>无牛
++- 抢庄: 每人叫分(1-4倍), 最高分当庄
++- 2-6人
++
++2. server/game/paodekuai/engine.go - 跑得快:
++- 每人16张(去掉3/4/5和大小王?) 
++- 牌型同斗地主(单/对/三/顺/连对/飞机/炸弹)
++- 先出完赢, 剩牌计分
++- 3-4人
++
++3. server/game/guandan/engine.go - 掼蛋:
++- 4人2v2, 每人27张(2副牌)
++- 逢人配(红心2可当任意牌)
++- 贡牌规则: 上游给下游最大的牌
++- 抗贡: 下游抓到大王可抗贡
++
++每个实现 Game 接口(common.go): GameType/MinPlayers/MaxPlayers/Init/DealCards/HandleAction/GetPublicState/GetSelfState/IsGameOver/GetResult/AIDecide
++
++完成后添加到 server/platform/match.go 的 gameRegistry
+
+# 2026-06-08 00:03:28.794129
++完善这个棋牌游戏试玩页面:
++
++1. 添加斗地主完整的 UI 体验:
++   - 对手出牌显示在对应区域
++   - 叫地主时有视觉特效
++   - 底牌翻转动画
++   - 胜利时撒花效果
++   - 金币余额显示
++
++2. 添加德州扑克单人模式:
++   - 社区牌 5 张逐步翻开(Flop/Turn/River)
++   - 玩家筹码/底池显示
++   - Check/Call/Raise/Fold/All-in 按钮
++   - 简单 AI 对手
++
++3. 添加扎金花单人模式:
++   - 3 张手牌
++   - 看牌/闷牌/跟注/加注/比牌/弃牌
++   - 牌型显示(豹子/同花顺/同花/顺子/对子/散牌)
++
++4. 移动端适配: 响应式布局, 触摸友好
++
++5. 大厅显示排行榜(本地 localStorage 存储胜率)
++
++所有代码嵌入此单一 HTML 文件, 纯 JS 无外部依赖(除了 Nakama SDK CDN)
+
+# 2026-06-08 00:03:28.794474
++完善这个棋牌游戏试玩页面:
++
++1. 添加斗地主完整的 UI 体验:
++   - 对手出牌显示在对应区域
++   - 叫地主时有视觉特效
++   - 底牌翻转动画
++   - 胜利时撒花效果
++   - 金币余额显示
++
++2. 添加德州扑克单人模式:
++   - 社区牌 5 张逐步翻开(Flop/Turn/River)
++   - 玩家筹码/底池显示
++   - Check/Call/Raise/Fold/All-in 按钮
++   - 简单 AI 对手
++
++3. 添加扎金花单人模式:
++   - 3 张手牌
++   - 看牌/闷牌/跟注/加注/比牌/弃牌
++   - 牌型显示(豹子/同花顺/同花/顺子/对子/散牌)
++
++4. 移动端适配: 响应式布局, 触摸友好
++
++5. 大厅显示排行榜(本地 localStorage 存储胜率)
++
++所有代码嵌入此单一 HTML 文件, 纯 JS 无外部依赖(除了 Nakama SDK CDN)
+
+# 2026-06-08 00:03:29.062492
++修复两个引擎的关键问题:
++
++【Texas engine.go】:
++1. 实现边池(side pot)逻辑: 当有人 all-in 且少于当前下注时，main pot 和 side pot 分开计算
++2. advanceRound 中正确扣除各玩家下注到 pot
++3. 修复盲注结构: dealer 不应是大盲
++
++【Zhaijinhua engine.go】:
++1. 比牌时加牌值比较: 同类型(如都对子)要比对子大小，同花比最大牌
++2. 防止自比: 检查 target!=action.playerId
++3. 下注时检查金币不足: 不够就自动 all-in
++4. 改进 AI: 强牌(豹子>0.9)加注, 中牌(对子>0.5)跟注, 弱牌弃牌
++
++写完后跑 go test ./game/texas/... ./game/zhaijinhua/... -v 确认全通过
+
+# 2026-06-08 00:03:29.063035
++修复两个引擎的关键问题:
++
++【Texas engine.go】:
++1. 实现边池(side pot)逻辑: 当有人 all-in 且少于当前下注时，main pot 和 side pot 分开计算
++2. advanceRound 中正确扣除各玩家下注到 pot
++3. 修复盲注结构: dealer 不应是大盲
++
++【Zhaijinhua engine.go】:
++1. 比牌时加牌值比较: 同类型(如都对子)要比对子大小，同花比最大牌
++2. 防止自比: 检查 target!=action.playerId
++3. 下注时检查金币不足: 不够就自动 all-in
++4. 改进 AI: 强牌(豹子>0.9)加注, 中牌(对子>0.5)跟注, 弱牌弃牌
++
++写完后跑 go test ./game/texas/... ./game/zhaijinhua/... -v 确认全通过
+
+# 2026-06-08 00:13:01.433285
++检查这两个新引擎的编译是否通过。如果有类型错误修复它们。然后创建测试:
++server/game/paodekuai/engine_test.go: 发牌、牌型、AI对局
++server/game/guandan/engine_test.go: 发牌(2副牌)、贡牌、抗贡、逢人配、AI对局
+
+# 2026-06-08 00:13:01.463365
++检查这两个新引擎的编译是否通过。如果有类型错误修复它们。然后创建测试:
++server/game/paodekuai/engine_test.go: 发牌、牌型、AI对局
++server/game/guandan/engine_test.go: 发牌(2副牌)、贡牌、抗贡、逢人配、AI对局
+
+# 2026-06-08 00:13:01.952353
++修复编译错误: 第129行 for pid := range e.players 中 pid 是 int 不是 string。应该用 for _, pid := range e.players。检查是否有其他类似错误并修复。同时创建 server/game/niuniu/engine_test.go: Deck构建、Init、DealCards、抢庄、牛型判断(五花牛/炸弹牛/牛牛/牛9-1/无牛)、AI决策、完整AI对局测试
+
+# 2026-06-08 00:13:01.952428
++修复编译错误: 第129行 for pid := range e.players 中 pid 是 int 不是 string。应该用 for _, pid := range e.players。检查是否有其他类似错误并修复。同时创建 server/game/niuniu/engine_test.go: Deck构建、Init、DealCards、抢庄、牛型判断(五花牛/炸弹牛/牛牛/牛9-1/无牛)、AI决策、完整AI对局测试
+
+# 2026-06-08 00:21:43.033737
++跑 go test ./game/niuniu/... 失败。请根据错误信息修复，确保所有测试通过。常见问题: 1.类型不匹配 2.牌型判断逻辑错误 3.AI返回无效操作
+
+# 2026-06-08 00:21:43.033923
++跑 go test ./game/niuniu/... 失败。请根据错误信息修复，确保所有测试通过。常见问题: 1.类型不匹配 2.牌型判断逻辑错误 3.AI返回无效操作
+
+# 2026-06-08 00:21:43.494138
++在现有斗地主基础上添加:
++1. 德州扑克单人模式: startTexasGame() 函数，社区牌5张逐步翻，AI自动行动，筹码系统
++2. 扎金花单人模式: startZhaJinHuaGame() 函数，3张手牌，闷牌看牌比牌，AI智能决策
++3. 大厅游戏卡片点击分别进对应游戏
++4. 所有游戏结束后显示结算，点返回大厅
+
+# 2026-06-08 00:21:43.494293
++在现有斗地主基础上添加:
++1. 德州扑克单人模式: startTexasGame() 函数，社区牌5张逐步翻，AI自动行动，筹码系统
++2. 扎金花单人模式: startZhaJinHuaGame() 函数，3张手牌，闷牌看牌比牌，AI智能决策
++3. 大厅游戏卡片点击分别进对应游戏
++4. 所有游戏结束后显示结算，点返回大厅
+
+# 2026-06-08 00:32:04.807374
++完善棋牌游戏试玩页面:
++1. 游戏内显示实时金币(模拟), 大厅显示总金币
++2. 斗地主: 加春天/反春天特效(文字+颜色)
++3. 德州扑克: 加完整的翻牌动画(Flop 3张→Turn 1张→River 1张逐张翻)
++4. 扎金花: 加比牌动画(两张牌对比闪烁)
++5. 全局: 加音效模拟(用 CSS animation 模拟)
++6. 底部增加连赢计数器
++7. 移动端触摸优化(按钮加大,手势友好)
++8. localStorage 保存战绩历史
+
+# 2026-06-08 00:32:04.807473
++完善棋牌游戏试玩页面:
++1. 游戏内显示实时金币(模拟), 大厅显示总金币
++2. 斗地主: 加春天/反春天特效(文字+颜色)
++3. 德州扑克: 加完整的翻牌动画(Flop 3张→Turn 1张→River 1张逐张翻)
++4. 扎金花: 加比牌动画(两张牌对比闪烁)
++5. 全局: 加音效模拟(用 CSS animation 模拟)
++6. 底部增加连赢计数器
++7. 移动端触摸优化(按钮加大,手势友好)
++8. localStorage 保存战绩历史
+
+# 2026-06-08 00:32:05.131649
++修复 zhaijinhua 测试失败。看测试输出来修复。可能需要: 1.修复比牌逻辑(带牌值比较) 2.修复 AI 行为匹配测试预期 3.修复编译错误
+
+# 2026-06-08 00:32:05.131790
++修复 zhaijinhua 测试失败。看测试输出来修复。可能需要: 1.修复比牌逻辑(带牌值比较) 2.修复 AI 行为匹配测试预期 3.修复编译错误
+
+# 2026-06-08 00:41:35.396666
++继续完善这个棋牌试玩页面:
++1. 斗地主: 添加加倍按钮(叫地主后), 显示春天/反春天提示
++2. 德州扑克: 显示完整的 HandRank(高牌/一对/两对...文字), 社区牌逐步翻开的 CSS 动画
++3. 扎金花: 显示特殊牌型提示(豹子/同花顺高亮), 喜钱提示
++4. 大厅: 右上角连胜计数器, 底部战绩表格(localStorage)
++5. 全局: 金币动画(+-数字飞起), 按钮 hover 缩放
++6. 移动端: media query 适配手机屏幕
+
+# 2026-06-08 00:41:35.396803
++继续完善这个棋牌试玩页面:
++1. 斗地主: 添加加倍按钮(叫地主后), 显示春天/反春天提示
++2. 德州扑克: 显示完整的 HandRank(高牌/一对/两对...文字), 社区牌逐步翻开的 CSS 动画
++3. 扎金花: 显示特殊牌型提示(豹子/同花顺高亮), 喜钱提示
++4. 大厅: 右上角连胜计数器, 底部战绩表格(localStorage)
++5. 全局: 金币动画(+-数字飞起), 按钮 hover 缩放
++6. 移动端: media query 适配手机屏幕
+
+# 2026-06-08 00:41:39.874404
++补充完整单元测试:
++server/game/paodekuai/engine_test.go: 至少10个测试覆盖: Deck构建(去掉3/4/5?), 发牌16张, 牌型判断, 先出完赢, 剩牌计分, AI出牌决策, 完整AI对局
++server/game/guandan/engine_test.go: 至少8个测试覆盖: 2副牌构建108张, 发牌27张, 贡牌规则, 抗贡, 逢人配(红心2变任意), 完整4人AI对局
++写完后确保 go test ./game/paodekuai/... ./game/guandan/... -v 全通过
+
+# 2026-06-08 00:41:39.880014
++补充完整单元测试:
++server/game/paodekuai/engine_test.go: 至少10个测试覆盖: Deck构建(去掉3/4/5?), 发牌16张, 牌型判断, 先出完赢, 剩牌计分, AI出牌决策, 完整AI对局
++server/game/guandan/engine_test.go: 至少8个测试覆盖: 2副牌构建108张, 发牌27张, 贡牌规则, 抗贡, 逢人配(红心2变任意), 完整4人AI对局
++写完后确保 go test ./game/paodekuai/... ./game/guandan/... -v 全通过
+
+# 2026-06-08 00:49:35.963144
++修复 TestFullAIGame 间歇失败: AI 游戏偶尔在3000轮内无法结束。问题在 findBestPlay——当对手出了顺子/连对/飞机时，AI没有同类型牌只能找炸弹，经常找不到就pass，导致游戏拖很长。修复: AI在新一轮出牌时(findLeadPlay)优先出对子或三张(而非总是单张)，这样手牌消耗更快。同时加一个兜底: 如果AI能出的任何单张、对子或三张都无法压过，且没有炸弹，就pass。游戏应该总能结束。
+
+# 2026-06-08 00:49:35.963323
++修复 TestFullAIGame 间歇失败: AI 游戏偶尔在3000轮内无法结束。问题在 findBestPlay——当对手出了顺子/连对/飞机时，AI没有同类型牌只能找炸弹，经常找不到就pass，导致游戏拖很长。修复: AI在新一轮出牌时(findLeadPlay)优先出对子或三张(而非总是单张)，这样手牌消耗更快。同时加一个兜底: 如果AI能出的任何单张、对子或三张都无法压过，且没有炸弹，就pass。游戏应该总能结束。
+
+# 2026-06-08 00:49:36.037232
++修复 paodekuai 测试失败。跑 go test ./game/paodekuai/... -v 查看失败原因并修复。确保所有11个测试通过。
+
+# 2026-06-08 00:49:36.037360
++修复 paodekuai 测试失败。跑 go test ./game/paodekuai/... -v 查看失败原因并修复。确保所有11个测试通过。
+
+# 2026-06-08 00:59:16.059379
++修复 TestTurnAfterPlayOrder 测试失败。该测试验证出牌后回合正确转移。检查 engine.go 的 handlePlayCards 中回合推进逻辑是否正确。修复后跑 go test ./game/paodekuai/... -v -run TestTurnAfterPlayOrder 确认通过。
+
+# 2026-06-08 00:59:16.059462
++修复 TestTurnAfterPlayOrder 测试失败。该测试验证出牌后回合正确转移。检查 engine.go 的 handlePlayCards 中回合推进逻辑是否正确。修复后跑 go test ./game/paodekuai/... -v -run TestTurnAfterPlayOrder 确认通过。
+
+# 2026-06-08 01:04:57.819271
++大幅完善棋牌大厅试玩页面。当前915行，改成完整精致的游戏平台:
++
++1. 视觉设计升级:
++   - 暗绿色主题 + 金色点缀
++   - 牌桌加毛毡纹理(CSS gradient模拟)
++   - 卡牌加立体阴影和圆角
++   - 按钮加渐变和微交互
++
++2. 斗地主:
++   - 完整叫地主流程(3人轮流叫分)
++   - 春天/反春天特效
++   - 加倍按钮
++   - 出牌历史记录
++
++3. 德州扑克(新增完整模式):
++   - 手牌2张+社区5张逐步翻
++   - Flop(3)/Turn(1)/River(1)动画
++   - Check/Call/Raise/All-in/Fold按钮
++   - 牌力显示(高牌/一对/两对...)
++   - 底池/筹码显示
++
++4. 扎金花(新增完整模式):
++   - 3张手牌+牌型显示
++   - 闷牌/看牌/跟注/加注/弃牌/比牌
++   - 比牌动画
++
++5. 大厅统计:
++   - localStorage 战绩(胜/负/金币)
++   - 排行榜(本地高分)
++   - 连胜计数器
++
++6. 移动端适配:
++   - @media max-width:768px
++   - 触摸友好的大按钮
+
+# 2026-06-08 01:04:57.819368
++大幅完善棋牌大厅试玩页面。当前915行，改成完整精致的游戏平台:
++
++1. 视觉设计升级:
++   - 暗绿色主题 + 金色点缀
++   - 牌桌加毛毡纹理(CSS gradient模拟)
++   - 卡牌加立体阴影和圆角
++   - 按钮加渐变和微交互
++
++2. 斗地主:
++   - 完整叫地主流程(3人轮流叫分)
++   - 春天/反春天特效
++   - 加倍按钮
++   - 出牌历史记录
++
++3. 德州扑克(新增完整模式):
++   - 手牌2张+社区5张逐步翻
++   - Flop(3)/Turn(1)/River(1)动画
++   - Check/Call/Raise/All-in/Fold按钮
++   - 牌力显示(高牌/一对/两对...)
++   - 底池/筹码显示
++
++4. 扎金花(新增完整模式):
++   - 3张手牌+牌型显示
++   - 闷牌/看牌/跟注/加注/弃牌/比牌
++   - 比牌动画
++
++5. 大厅统计:
++   - localStorage 战绩(胜/负/金币)
++   - 排行榜(本地高分)
++   - 连胜计数器
++
++6. 移动端适配:
++   - @media max-width:768px
++   - 触摸友好的大按钮
+
+# 2026-06-08 01:12:18.542437
++添加3个新游戏到试玩页面:
++1. 牛牛单人模式: 5张牌找牛，显示牌型(五花牛/炸弹牛/牛牛/牛9-1/无牛)，庄家自动AI
++2. 跑得快单人模式: 16张牌，快速出完，计分(剩牌数×倍数)
++3. 掼蛋单人模式: 2副牌27张，2v2，逢人配提示，贡牌规则
++4. 大厅游戏卡片加这3个游戏的入口
++5. localStorage 保存所有游戏的战绩
+
+# 2026-06-08 01:12:18.542584
++添加3个新游戏到试玩页面:
++1. 牛牛单人模式: 5张牌找牛，显示牌型(五花牛/炸弹牛/牛牛/牛9-1/无牛)，庄家自动AI
++2. 跑得快单人模式: 16张牌，快速出完，计分(剩牌数×倍数)
++3. 掼蛋单人模式: 2副牌27张，2v2，逢人配提示，贡牌规则
++4. 大厅游戏卡片加这3个游戏的入口
++5. localStorage 保存所有游戏的战绩
+
+# 2026-06-08 01:12:18.611516
++丰富这3个引擎的测试用例:
++niuniu: 至少15个测试——加 牛1-9更多边界、抢庄多人同分、特殊牌型(五花牛5张JQK)
++guandan: 至少12个测试——加 队友判定、抗贡细节、逢人配组合技、炸弹加分
++paodekuai: 至少15个测试——加 剩余牌计分、炸弹翻倍、关牌、完整AI对局
++
++确保所有测试通过 go test ./game/niuniu/... ./game/guandan/... ./game/paodekuai/... -v
+
+# 2026-06-08 01:12:18.611636
++丰富这3个引擎的测试用例:
++niuniu: 至少15个测试——加 牛1-9更多边界、抢庄多人同分、特殊牌型(五花牛5张JQK)
++guandan: 至少12个测试——加 队友判定、抗贡细节、逢人配组合技、炸弹加分
++paodekuai: 至少15个测试——加 剩余牌计分、炸弹翻倍、关牌、完整AI对局
++
++确保所有测试通过 go test ./game/niuniu/... ./game/guandan/... ./game/paodekuai/... -v
+
+# 2026-06-08 01:28:20.820401
++guandan: 修复编译错误(go build ./game/guandan/... 查看)。paodekuai: 修复测试失败(go test ./game/paodekuai/... -v 查看)。确保两个引擎: 编译通过 + 测试全绿
+
+# 2026-06-08 01:28:20.820446
++guandan: 修复编译错误(go build ./game/guandan/... 查看)。paodekuai: 修复测试失败(go test ./game/paodekuai/... -v 查看)。确保两个引擎: 编译通过 + 测试全绿
+
+# 2026-06-08 01:39:27.830253
++完善试玩页面中的牛牛和掼蛋游戏UI:
++1. 牛牛: 显示5张牌+牛型判定(五花牛/炸弹牛/牛牛/牛9-1/无牛)+庄家标识+输赢结算
++2. 掼蛋: 显示27张手牌(2副牌+大小王)+2v2队友标识+逢人配高亮(红心2变任意)+贡牌/抗贡提示+炸弹加分
++3. 跑得快: 显示炸弹加倍倍率+关牌提示+剩牌计分
++4. 全局: 统一结算画面(输赢+金币变化+连赢计数)
++5. 确保6个游戏都能在浏览器正常运行
+
+# 2026-06-08 01:39:27.830366
++完善试玩页面中的牛牛和掼蛋游戏UI:
++1. 牛牛: 显示5张牌+牛型判定(五花牛/炸弹牛/牛牛/牛9-1/无牛)+庄家标识+输赢结算
++2. 掼蛋: 显示27张手牌(2副牌+大小王)+2v2队友标识+逢人配高亮(红心2变任意)+贡牌/抗贡提示+炸弹加分
++3. 跑得快: 显示炸弹加倍倍率+关牌提示+剩牌计分
++4. 全局: 统一结算画面(输赢+金币变化+连赢计数)
++5. 确保6个游戏都能在浏览器正常运行
+
+# 2026-06-08 01:39:27.953454
++审查这3个新引擎，检查是否有遗漏的逻辑:
++1. niuniu: 抢庄时多人同分应该比手牌大小决定庄家
++2. guandan: 炸弹加分(4张+1分,5张+2分,同花顺+3分,4王+4分), 逢人配(红心2)可用任意牌代替
++3. paodekuai: 关牌(对手0张出牌)得分×2, 炸弹得分×2, 剩牌数=负分
++如有缺失请补充
+
+# 2026-06-08 01:39:27.955715
++审查这3个新引擎，检查是否有遗漏的逻辑:
++1. niuniu: 抢庄时多人同分应该比手牌大小决定庄家
++2. guandan: 炸弹加分(4张+1分,5张+2分,同花顺+3分,4王+4分), 逢人配(红心2)可用任意牌代替
++3. paodekuai: 关牌(对手0张出牌)得分×2, 炸弹得分×2, 剩牌数=负分
++如有缺失请补充
+
+# 2026-06-08 01:51:36.407571
++当前试玩页面有6个游戏但只有斗地主完整。完善所有6个游戏的单人模式:
++
++1. 斗地主: ✅ 已完成 (保持不变)
++2. 德州扑克: 完善——2张手牌+5张社区牌逐步翻、AI自动跟注加注弃牌、底池计算、牌力显示(高牌/一对/两对/三条/顺子/同花/葫芦/四条/同花顺/皇家同花顺)
++3. 扎金花: 完善——3张手牌、AI智能比牌、牌型判定显示
++4. 牛牛: 完善——5张牌、自动计算牛型、庄家AI、倍数结算
++5. 跑得快:   完善——16张牌、快速出完、炸弹加倍、剩牌计分
++6. 掼蛋:   完善——27张手牌(108张牌堆含大小王)、2v2、逢人配提示、贡牌
++
++每个游戏的start函数独立封装，UI区域互不干扰。保持纯前端无外部依赖
+
+# 2026-06-08 01:51:36.407734
++当前试玩页面有6个游戏但只有斗地主完整。完善所有6个游戏的单人模式:
++
++1. 斗地主: ✅ 已完成 (保持不变)
++2. 德州扑克: 完善——2张手牌+5张社区牌逐步翻、AI自动跟注加注弃牌、底池计算、牌力显示(高牌/一对/两对/三条/顺子/同花/葫芦/四条/同花顺/皇家同花顺)
++3. 扎金花: 完善——3张手牌、AI智能比牌、牌型判定显示
++4. 牛牛: 完善——5张牌、自动计算牛型、庄家AI、倍数结算
++5. 跑得快:   完善——16张牌、快速出完、炸弹加倍、剩牌计分
++6. 掼蛋:   完善——27张手牌(108张牌堆含大小王)、2v2、逢人配提示、贡牌
++
++每个游戏的start函数独立封装，UI区域互不干扰。保持纯前端无外部依赖
+
+# 2026-06-08 01:51:36.408098
++这个 Nakama JS runtime 文件没有被加载(modules count=0)。修复它:
++
++1. Nakama JS runtime 要求: InitModule 函数必须在全局作用域(不用var/let/const声明,直接 function InitModule(...))
++2. 参数顺序: InitModule(ctx, logger, nk, initializer)
++3. initializer.registerMatch(name, handler) — handler 是对象包含 matchInit/matchJoin/matchLoop 等方法
++4. 返回状态对象用 {state: ..., tickRate: 10, label: name}
++5. dispatcher.broadcastMessage(opCode, data, presences, sender, reliable) 发送消息
++6. 添加完整的斗地主 match 处理: 发牌、叫地主、出牌、pass、游戏结束
++7. 加载后 Nakama 日志应显示 'Card Game JS Runtime ready'
+
+# 2026-06-08 01:51:36.408232
++这个 Nakama JS runtime 文件没有被加载(modules count=0)。修复它:
++
++1. Nakama JS runtime 要求: InitModule 函数必须在全局作用域(不用var/let/const声明,直接 function InitModule(...))
++2. 参数顺序: InitModule(ctx, logger, nk, initializer)
++3. initializer.registerMatch(name, handler) — handler 是对象包含 matchInit/matchJoin/matchLoop 等方法
++4. 返回状态对象用 {state: ..., tickRate: 10, label: name}
++5. dispatcher.broadcastMessage(opCode, data, presences, sender, reliable) 发送消息
++6. 添加完整的斗地主 match 处理: 发牌、叫地主、出牌、pass、游戏结束
++7. 加载后 Nakama 日志应显示 'Card Game JS Runtime ready'
+
+# 2026-06-08 02:21:28.215359
++当前 card_match.js 只有消息中继。增强为完整的服务端斗地主引擎:
++1. 添加 buildDeck + shuffle 函数
++2. matchJoin 中人数够3人自动发牌: 每人17张+3底牌, 排序手牌
++3. matchLoop 中处理 BID(2): 3人轮流叫分(0-3), 最高分当地主, 地主拿底牌; 无人叫重新发牌
++4. PLAY(3): 验证手牌中有这些牌, 移除, 检查手牌为空=胜利
++5. PASS(4): 累计pass, 2人pass开新一轮
++6. 广播状态含: phase(bidding/playing/result), turn, remain(各人余牌数), landlord, bottomCards, lastPlay, scores
++7. 游戏结束算分: 地主赢=baseScore×2, 农民赢=baseScore×1
++8. 所有变量用 var, 函数用 function 声明或 var fn = function
+
+# 2026-06-08 02:21:28.215614
++当前 card_match.js 只有消息中继。增强为完整的服务端斗地主引擎:
++1. 添加 buildDeck + shuffle 函数
++2. matchJoin 中人数够3人自动发牌: 每人17张+3底牌, 排序手牌
++3. matchLoop 中处理 BID(2): 3人轮流叫分(0-3), 最高分当地主, 地主拿底牌; 无人叫重新发牌
++4. PLAY(3): 验证手牌中有这些牌, 移除, 检查手牌为空=胜利
++5. PASS(4): 累计pass, 2人pass开新一轮
++6. 广播状态含: phase(bidding/playing/result), turn, remain(各人余牌数), landlord, bottomCards, lastPlay, scores
++7. 游戏结束算分: 地主赢=baseScore×2, 农民赢=baseScore×1
++8. 所有变量用 var, 函数用 function 声明或 var fn = function
+
+# 2026-06-08 02:21:28.254158
++增强 AI:
++niuniu: AIDecide 根据手牌牛型决定抢庄倍数(牛牛>3倍/牛9-7>2倍/牛6-1>1倍/无牛不抢), 赌博下注更智能
++guandan: AIDecide 优先出大牌组合, 队友配合(不出炸队友的牌), 贡牌选最大单张
++不要改动测试文件
+
+# 2026-06-08 02:21:28.254239
++增强 AI:
++niuniu: AIDecide 根据手牌牛型决定抢庄倍数(牛牛>3倍/牛9-7>2倍/牛6-1>1倍/无牛不抢), 赌博下注更智能
++guandan: AIDecide 优先出大牌组合, 队友配合(不出炸队友的牌), 贡牌选最大单张
++不要改动测试文件
+
+# 2026-06-08 12:21:20.822684
++添加排行榜和成就系统:
++
++【排行榜】(localStorage持久化)
++- 按游戏分类的胜率榜
++- 总金币榜
++- 连胜纪录榜
++- 美观的金银铜排名图标(🥇🥈🥉)
++
++【成就系统】
++- 首次胜利 - 🏆
++- 10连胜 - 🔥
++- 炸弹王(斗地主出5次炸弹) - 💣  
++- 皇家同花顺(德州) - 👑
++- 豹子(扎金花) - 🎰
++- 五花牛 - 🐮
++- 全关(跑得快) - 🚫
++- 满贯(掼蛋) - 🎴
++- 成就解锁时弹窗+动画
++
++【统计面板】
++- 总对局数/胜率/最高连胜
++- 各游戏独立统计
++- 金币变化曲线(简化文字版)
++
++所有数据localStorage存储,无后端依赖
+
+# 2026-06-08 12:21:20.823068
++添加排行榜和成就系统:
++
++【排行榜】(localStorage持久化)
++- 按游戏分类的胜率榜
++- 总金币榜
++- 连胜纪录榜
++- 美观的金银铜排名图标(🥇🥈🥉)
++
++【成就系统】
++- 首次胜利 - 🏆
++- 10连胜 - 🔥
++- 炸弹王(斗地主出5次炸弹) - 💣  
++- 皇家同花顺(德州) - 👑
++- 豹子(扎金花) - 🎰
++- 五花牛 - 🐮
++- 全关(跑得快) - 🚫
++- 满贯(掼蛋) - 🎴
++- 成就解锁时弹窗+动画
++
++【统计面板】
++- 总对局数/胜率/最高连胜
++- 各游戏独立统计
++- 金币变化曲线(简化文字版)
++
++所有数据localStorage存储,无后端依赖
+
+# 2026-06-08 12:21:20.836787
++大幅提升棋牌游戏视觉效果，打造精美赌场级别UI:
++
++【卡牌设计】
++- 3D 立体卡牌: box-shadow+transform 模拟厚度和立体感
++- 花色颜色: ♠♣深色 / ♥♦红色 / Joker金色
++- 卡牌背面: 菱形几何图案(纯CSS)
++- 选中卡牌: 金色光晕(golden glow)+上浮动画
++- 发牌: 卡牌从牌堆飞出动画
++
++【桌面】
++- 深绿色毛毡纹理: radial-gradient+噪点模拟
++- 金色边框装饰: 桌子边缘金色线条
++- 虚线圈出牌区域
++
++【特效】
++- 炸弹: 屏幕震动+红色闪光
++- 春天: 金色大字+粒子爆炸
++- 火箭: 火焰轨迹动画
++- 胜利: 五彩纸屑+金币雨
++
++【UI组件】
++- 按钮: 渐变背景+按下缩放+悬停发光
++- 信息面板: 半透明玻璃态(backdrop-filter)
++- 分数变化: 数字飞起动画(+10 -5)
++
++所有效果纯CSS+JS实现,无外部依赖。移动端兼容。
+
+# 2026-06-08 12:21:20.836886
++大幅提升棋牌游戏视觉效果，打造精美赌场级别UI:
++
++【卡牌设计】
++- 3D 立体卡牌: box-shadow+transform 模拟厚度和立体感
++- 花色颜色: ♠♣深色 / ♥♦红色 / Joker金色
++- 卡牌背面: 菱形几何图案(纯CSS)
++- 选中卡牌: 金色光晕(golden glow)+上浮动画
++- 发牌: 卡牌从牌堆飞出动画
++
++【桌面】
++- 深绿色毛毡纹理: radial-gradient+噪点模拟
++- 金色边框装饰: 桌子边缘金色线条
++- 虚线圈出牌区域
++
++【特效】
++- 炸弹: 屏幕震动+红色闪光
++- 春天: 金色大字+粒子爆炸
++- 火箭: 火焰轨迹动画
++- 胜利: 五彩纸屑+金币雨
++
++【UI组件】
++- 按钮: 渐变背景+按下缩放+悬停发光
++- 信息面板: 半透明玻璃态(backdrop-filter)
++- 分数变化: 数字飞起动画(+10 -5)
++
++所有效果纯CSS+JS实现,无外部依赖。移动端兼容。
+
+# 2026-06-08 12:21:21.355159
++强化6款游戏的AI和游戏逻辑:
++
++【斗地主】
++- AI评估手牌强度调整叫地主策略
++- 出牌优先选择能一次清空的最大组合
++- 记牌: 追踪已出的大牌(2/A/王)
++
++【德州扑克】  
++- AI根据底池赔率(pot odds)决定call/raise/fold
++- 位置意识: 后位更激进
++- 牌力评估考虑draw(听牌)的可能性
++
++【扎金花】
++- AI根据牌力+对手行为决定比牌时机
++- 闷牌策略: 前几轮闷,后几轮看牌
++
++【牛牛】
++- 庄家AI根据自身牌力调整倍数
++- 计算最优牛型(尝试所有5选3组合)
++
++【跑得快】
++- AI优先出大牌清手
++- 对手剩1张时优先出大牌
++
++【掼蛋】
++- 2v2配合: 不出炸弹炸队友
++- 逢人配优先组最大牌型
+
+# 2026-06-08 12:21:21.355288
++强化6款游戏的AI和游戏逻辑:
++
++【斗地主】
++- AI评估手牌强度调整叫地主策略
++- 出牌优先选择能一次清空的最大组合
++- 记牌: 追踪已出的大牌(2/A/王)
++
++【德州扑克】  
++- AI根据底池赔率(pot odds)决定call/raise/fold
++- 位置意识: 后位更激进
++- 牌力评估考虑draw(听牌)的可能性
++
++【扎金花】
++- AI根据牌力+对手行为决定比牌时机
++- 闷牌策略: 前几轮闷,后几轮看牌
++
++【牛牛】
++- 庄家AI根据自身牌力调整倍数
++- 计算最优牛型(尝试所有5选3组合)
++
++【跑得快】
++- AI优先出大牌清手
++- 对手剩1张时优先出大牌
++
++【掼蛋】
++- 2v2配合: 不出炸弹炸队友
++- 逢人配优先组最大牌型
+
+# 2026-06-08 12:47:23.308741
++进一步增强视觉:
++1. 3D卡牌: perspective+rotateY+box-shadow 实现真实立体感, 背面菱形几何图案用CSS background
++2. 桌面毛毡: 多层radial-gradient+repeating-conic-gradient 模拟真实赌桌纹理
++3. 出牌特效: 炸弹=红色冲击波, 火箭=火焰粒子, 春天=金色大字飘过
++4. 胜利: 撒花+金币雨(coin粒子从顶部下落)
++5. 筹码动画: 底池数字跳动, 下注筹码飞入底池
++6. 回合指示器: 高亮发光的金色边框脉冲动画
++7. 按钮微交互: 悬停发光+按下缩小+音效模拟(CSS animation)
++全部纯CSS+JS
+
+# 2026-06-08 12:47:23.309037
++进一步增强视觉:
++1. 3D卡牌: perspective+rotateY+box-shadow 实现真实立体感, 背面菱形几何图案用CSS background
++2. 桌面毛毡: 多层radial-gradient+repeating-conic-gradient 模拟真实赌桌纹理
++3. 出牌特效: 炸弹=红色冲击波, 火箭=火焰粒子, 春天=金色大字飘过
++4. 胜利: 撒花+金币雨(coin粒子从顶部下落)
++5. 筹码动画: 底池数字跳动, 下注筹码飞入底池
++6. 回合指示器: 高亮发光的金色边框脉冲动画
++7. 按钮微交互: 悬停发光+按下缩小+音效模拟(CSS animation)
++全部纯CSS+JS
+
+# 2026-06-08 12:47:23.329456
++检查并修复边界问题:
++1. niuniu: 牌型比较时同牛型比最大牌, 庄家同分比庄家赢, 添加测试确认
++2. guandan: 贡牌时检查目标手牌是否有更大牌可还, 修复4王炸弹计分
++3. 确保 go test ./game/niuniu/... ./game/guandan/... -v 全通过
+
+# 2026-06-08 12:47:23.329724
++检查并修复边界问题:
++1. niuniu: 牌型比较时同牛型比最大牌, 庄家同分比庄家赢, 添加测试确认
++2. guandan: 贡牌时检查目标手牌是否有更大牌可还, 修复4王炸弹计分
++3. 确保 go test ./game/niuniu/... ./game/guandan/... -v 全通过
+
+# 2026-06-08 12:47:23.332941
++增强AI + 补测试:
++paodekuai: AI评估是否要出炸弹(对手快赢时出), 优先出最大牌清手
++texas: AI实现简单的Chen公式评估手牌强度, 根据位置调整激进程度
++确保 go test ./game/paodekuai/... ./game/texas/... -v 全通过
+
+# 2026-06-08 12:47:23.333316
++增强AI + 补测试:
++paodekuai: AI评估是否要出炸弹(对手快赢时出), 优先出最大牌清手
++texas: AI实现简单的Chen公式评估手牌强度, 根据位置调整激进程度
++确保 go test ./game/paodekuai/... ./game/texas/... -v 全通过
+
+# 2026-06-08 13:19:30.965428
++棋牌大厅前端 1767 行。进一步完善:
++
++【视觉增强】
++1. 3D卡牌: .hand-card add perspective+rotateY+多层box-shadow立体感
++2. 卡牌背面菱形纹理: .card-back pattern for hidden cards
++3. 桌面毛毡: #table 多层 gradient 模拟赌桌质感
++4. 金色装饰: 桌子边框 glow + 回合高亮 pulsing
++
++【特效】
++5. 出牌动画: card从手牌滑入出牌区
++6. 炸弹特效: 屏幕短暂红色flash+震动
++7. 胜利: 撒花升级+金币雨(coin从顶部飘落)
++
++【UI】
++8. 按钮渐变+悬停发光
++9. 面板玻璃态 backdrop-filter
++10. 分数+数字飞起动画
++
++纯CSS+JS, 保持现有6游戏逻辑完整
+
+# 2026-06-08 13:19:30.965625
++棋牌大厅前端 1767 行。进一步完善:
++
++【视觉增强】
++1. 3D卡牌: .hand-card add perspective+rotateY+多层box-shadow立体感
++2. 卡牌背面菱形纹理: .card-back pattern for hidden cards
++3. 桌面毛毡: #table 多层 gradient 模拟赌桌质感
++4. 金色装饰: 桌子边框 glow + 回合高亮 pulsing
++
++【特效】
++5. 出牌动画: card从手牌滑入出牌区
++6. 炸弹特效: 屏幕短暂红色flash+震动
++7. 胜利: 撒花升级+金币雨(coin从顶部飘落)
++
++【UI】
++8. 按钮渐变+悬停发光
++9. 面板玻璃态 backdrop-filter
++10. 分数+数字飞起动画
++
++纯CSS+JS, 保持现有6游戏逻辑完整

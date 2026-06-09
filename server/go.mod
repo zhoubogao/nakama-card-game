@@ -1,7 +1,7 @@
 module nakama-card-game/server
 
-go 1.23
+go 1.23.3
 
-require github.com/heroiclabs/nakama-common v1.25.0
+require github.com/heroiclabs/nakama-common v1.35.0
 
-require google.golang.org/protobuf v1.36.11 // indirect
+require google.golang.org/protobuf v1.35.2 // indirect
